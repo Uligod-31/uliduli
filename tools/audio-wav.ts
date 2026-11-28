@@ -1,13 +1,15 @@
-// Gera as músicas em WAV e mede-as (volume, picos, equilíbrio grave/médio/agudo, zonas mudas) e desenha um espetrograma.
+// Gera temas em WAV e mede-os (volume, picos, equilíbrio por bandas, largura, ataque) e desenha um espetrograma.
 // Uso: npx esbuild tools/audio-wav.ts --bundle --platform=node --format=esm --outfile="$TEMP/wav.mjs" && OUT=<pasta> node "$TEMP/wav.mjs"
-//      (ONLY=menu,viking para escolher músicas)
+//      (TRACKS=viking:0,egipto:3 para escolher temas)
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
+import { compose } from '../src/audio/composer';
 import { Rendered, renderSong } from '../src/audio/render';
-import { SONGS } from '../src/audio/songs';
+import { WORLDS } from '../src/worlds';
 
 declare const process: { env: Record<string, string | undefined> };
-const dir = process.env.OUT ?? 'audio-out', only = process.env.ONLY?.split(',');
+const dir = process.env.OUT ?? 'audio-out';
+const tracks = (process.env.TRACKS ?? 'menu:0,viking:0,rockstar:1,egipto:1,jardim:2,angelico:0').split(',');
 mkdirSync(dir, { recursive: true });
 
 function wav(r: Rendered): Uint8Array {
@@ -52,28 +54,31 @@ function png(w: number, h: number, rgb: Uint8Array): Uint8Array {
 }
 
 const W = 900, H = 200, N = 4096;
-const sheet = new Uint8Array(W * H * 3 * SONGS.length);
-let row = 0;
-for (const song of SONGS) {
-  if (only && !only.includes(song.id)) continue;
+const BANDS = [[20, 80], [80, 200], [200, 500], [500, 2000], [2000, 4500], [4500, 8000], [8000, 16000]];
+const sheet = new Uint8Array(W * H * 3 * tracks.length);
+console.log(`bandas em %: ${BANDS.map(([a, b]) => `${a}-${b}`).join('  ')}`);
+for (const [row, id] of tracks.entries()) {
+  const [world, level] = id.split(':'), w = WORLDS.find((x) => x.id === world);
+  const song = compose(world, Number(level), w?.levels[Number(level)].title ?? 'Acende!');
   const t0 = performance.now(), r = renderSong(song), ms = performance.now() - t0;
-  writeFileSync(`${dir}/${song.id}.wav`, wav(r));
+  writeFileSync(`${dir}/${id.replace(':', '-')}.wav`, wav(r));
   let peak = 0, sum = 0, nan = 0, side = 0;
   for (let i = 0; i < r.l.length; i++) {
     for (const x of [r.l[i], r.r[i]]) { if (!Number.isFinite(x)) nan++; peak = Math.max(peak, Math.abs(x)); sum += x * x; }
     side += (r.l[i] - r.r[i]) ** 2 / 4;
   }
   const rms = Math.sqrt(sum / (r.l.length * 2));
-  // volume por segundo (para ver secções fracas ou mudas) e energia por bandas
-  const secs: number[] = [];
-  for (let s = 0; s < r.l.length; s += r.sampleRate) { let q = 0, c = 0; for (let i = s; i < Math.min(s + r.sampleRate, r.l.length); i++, c++) q += (r.l[i] ** 2 + r.r[i] ** 2) / 2; secs.push(Math.round(10 * Math.log10(q / c + 1e-12))); }
-  const bands = [[20, 120], [120, 500], [500, 2000], [2000, 6000], [6000, 16000]], e = bands.map(() => 0);
+  // «ataque»: em fatias de 50 ms, quanto o pico sobressai do volume médio (mais alto = bateria mais viva)
+  const crest: number[] = [], win = Math.round(r.sampleRate * 0.05);
+  for (let s = 0; s + win <= r.l.length; s += win) { let p = 0, q = 0; for (let i = s; i < s + win; i++) { const m = (r.l[i] + r.r[i]) / 2; p = Math.max(p, Math.abs(m)); q += m * m; } if (q / win > 1e-5) crest.push(p / Math.sqrt(q / win)); }
+  crest.sort((a, b) => a - b);
+  const e = BANDS.map(() => 0);
   for (let x = 0; x < W; x++) {
     const at = Math.floor((x / W) * (r.l.length - N)), re = new Float64Array(N), im = new Float64Array(N);
     for (let i = 0; i < N; i++) re[i] = ((r.l[at + i] + r.r[at + i]) / 2) * (0.5 - 0.5 * Math.cos((2 * Math.PI * i) / N));
     fft(re, im);
     const mag = (k: number) => Math.hypot(re[k], im[k]);
-    for (let k = 1; k < N / 2; k++) { const f = (k * r.sampleRate) / N; bands.forEach(([a, b], j) => { if (f >= a && f < b) e[j] += mag(k) ** 2; }); }
+    for (let k = 1; k < N / 2; k++) { const f = (k * r.sampleRate) / N; BANDS.forEach(([a, b], j) => { if (f >= a && f < b) e[j] += mag(k) ** 2; }); }
     for (let y = 0; y < H; y++) {
       const f = 30 * Math.pow(16000 / 30, 1 - y / H), k = Math.max(1, Math.round((f * N) / r.sampleRate));
       const v = Math.max(0, Math.min(1, (20 * Math.log10(mag(k) / (N / 4) + 1e-9) + 78) / 66));
@@ -81,8 +86,6 @@ for (const song of SONGS) {
     }
   }
   const tot = e.reduce((a, b) => a + b, 0);
-  console.log(`${song.id.padEnd(10)} ${r.seconds.toFixed(1)}s  render ${ms.toFixed(0)}ms  pico ${peak.toFixed(2)}  rms ${(20 * Math.log10(rms)).toFixed(1)}dB  largura ${(Math.sqrt(side / r.l.length) / rms).toFixed(2)}  NaN ${nan}  bandas% ${e.map((x) => ((100 * x) / tot).toFixed(1)).join('/')}  batidas ${r.kicks.length}`);
-  console.log('   dB/s ' + secs.join(' '));
-  row++;
+  console.log(`${id.padEnd(11)} ${r.seconds.toFixed(0)}s render ${ms.toFixed(0)}ms pico ${peak.toFixed(2)} rms ${(20 * Math.log10(rms)).toFixed(1)}dB ataque ${crest[Math.floor(crest.length * 0.5)].toFixed(2)}/${crest[Math.floor(crest.length * 0.9)].toFixed(2)} largura ${(Math.sqrt(side / r.l.length) / rms).toFixed(2)} NaN ${nan}  ${e.map((x) => ((100 * x) / tot).toFixed(1)).join('  ')}`);
 }
-writeFileSync(`${dir}/espetrograma.png`, png(W, H * row, sheet.subarray(0, W * H * 3 * row)));
+writeFileSync(`${dir}/espetrograma.png`, png(W, H * tracks.length, sheet));

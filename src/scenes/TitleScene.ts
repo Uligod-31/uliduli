@@ -61,19 +61,13 @@ export class TitleScene extends Phaser.Scene {
     this.time.delayedCall(900, glitch);
     this.tweens.add({ targets: [cy, mg, main], y: '+=8', duration: 2600, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
 
-    // bandeira: ESCAPA. OU SOBREVIVE.
-    const sub = this.add.text(W / 2, 346, '', { fontFamily: FONT_HEAD, fontSize: '40px', color: '#f4f7ff', fontStyle: 'bold', stroke: '#05060b', strokeThickness: 8 }).setOrigin(0.5);
-    sub.setStyle({ letterSpacing: 16 } as any);
-    const full = 'ESCAPA. OU SOBREVIVE.';
-    let ci = 0;
-    this.time.addEvent({ delay: 55, repeat: full.length - 1, callback: () => { sub.setText(full.slice(0, ++ci) + (ci < full.length ? '_' : '')); } });
     const sub2 = this.add.text(W / 2, 100, 'OS ADULTOS CRESCERAM. TU NÃO.', { fontFamily: FONT, fontSize: '19px', color: '#ff86e8', fontStyle: 'bold', stroke: '#05060b', strokeThickness: 5 }).setOrigin(0.5);
     sub2.setStyle({ letterSpacing: 6 } as any);
     this.tweens.add({ targets: sub2, alpha: 0.25, duration: 90, yoyo: true, repeat: -1, repeatDelay: 1700 + Math.random() * 1200 });
 
     // planeta escolhido: nome e estrelas
     const ready = WORLDS.filter((w) => w.ready);
-    const name = this.add.text(W / 2, 936, '', { fontFamily: FONT_HEAD, fontSize: '58px', color: '#f4f7ff', fontStyle: 'bold', stroke: '#05060b', strokeThickness: 9 }).setOrigin(0.5);
+    const name = this.add.text(W / 2, 942, '', { fontFamily: FONT_HEAD, fontSize: '40px', color: '#f4f7ff', fontStyle: 'bold', stroke: '#05060b', strokeThickness: 8 }).setOrigin(0.5);
     const info = this.add.text(W / 2, 978, '', { fontFamily: FONT, fontSize: '22px', color: UI.textDim as string, stroke: '#05060b', strokeThickness: 5 }).setOrigin(0.5);
     const select = (i: number) => {
       const w = ready[i];

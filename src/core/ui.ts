@@ -138,12 +138,15 @@ export function neoButton(scene: Phaser.Scene, x: number, y: number, w: number, 
   if (!scene.textures.exists(key)) scene.textures.addCanvas(key, drawPlate(w, h, hot, 2));
   const img = scene.add.image(0, -PAD / 2, key).setScale(0.5);
   const tag = scene.add.text(-w / 2 + 30, -h / 2 + 14, idx, { fontFamily: FONT_HEAD, fontSize: '20px', color: '#ff4fd8' });
-  const txt = scene.add.text(-w / 2 + 30, 6, label.toUpperCase(), { fontFamily: FONT_HEAD, fontSize: `${Math.round(fontSize * 1.12)}px`, color: '#f4f7ff', fontStyle: 'bold', stroke: '#05060b', strokeThickness: 7 }).setOrigin(0, 0.5);
+  const narrow = w < 240, left = -w / 2 + (narrow ? 22 : 30), arrowX = w / 2 - (narrow ? 36 : 54);
+  const txt = scene.add.text(left, 6, label.toUpperCase(), { fontFamily: FONT_HEAD, fontSize: `${Math.round(fontSize * 1.12)}px`, color: '#f4f7ff', fontStyle: 'bold', stroke: '#05060b', strokeThickness: 7 }).setOrigin(0, 0.5);
   txt.setStyle({ letterSpacing: 6 } as any);
   try { (txt as any).postFX?.addGlow(hot ? 0xff4fd8 : 0x5b92ff, 2.5, 0, false, 0.1, 8); } catch { /* sem FX */ }
   const orig = txt.setText.bind(txt);
-  (txt as any).setText = (v: any) => orig(String(v).toUpperCase());
-  const arrows = scene.add.text(w / 2 - 54, 6, '»', { fontFamily: FONT_HEAD, fontSize: `${Math.round(fontSize * 1.3)}px`, color: '#ffffff', stroke: '#05060b', strokeThickness: 5 }).setOrigin(0.5);
+  const fit = () => txt.setScale(Math.min(1, (arrowX - 14 - left) / txt.width));
+  (txt as any).setText = (v: any) => { orig(String(v).toUpperCase()); fit(); return txt; };
+  fit();
+  const arrows = scene.add.text(arrowX, 6, '»', { fontFamily: FONT_HEAD, fontSize: `${Math.round(fontSize * 1.3)}px`, color: '#ffffff', stroke: '#05060b', strokeThickness: 5 }).setOrigin(0.5);
   scene.tweens.add({ targets: arrows, x: arrows.x + 12, alpha: 0.3, duration: hot ? 520 : 900, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
   const c = scene.add.container(x, y, [img, tag, txt, arrows]) as Btn;
   c.txt = txt;

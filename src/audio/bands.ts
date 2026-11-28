@@ -3,9 +3,25 @@
 // Células de guitarra: «p» pedal abafado, «P» pedal aberto, «a b c» acordes abertos noutras notas, «am bm» abafados,
 // «an bn cn pn» notas soltas, «-» prolonga, «.» pausa. No refrão, a nota-base («p») é o acorde do momento.
 import type { ArpKind, DrumKey, LeadKind, PadKind } from './render';
-import type { Tone } from './instruments';
+import type { Tone } from './amps';
 
-export type Part = 'I' | 'V' | 'C' | 'B';
+export type Part = 'I' | 'V' | 'P' | 'C' | 'S' | 'B';
+
+/** Os truques de êxito de cada género. */
+export interface Hit {
+  /** a introdução já toca o gancho do refrão */
+  intro: boolean;
+  /** a banda cala-se mesmo antes do refrão */
+  stop: boolean;
+  /** entradas de bateria no fim das secções */
+  fills: boolean;
+  solo: 'fast' | 'slow' | 'twin' | 'synth';
+  /** quem toca o gancho quando a banda não tem melodia própria no refrão */
+  hookKind: LeadKind;
+  /** gritos no refrão e na quebra (um padrão por compasso) */
+  shout?: string[];
+  breakShout?: string[];
+}
 export type Kit = Partial<Record<DrumKey, string[]>>;
 
 export interface Guitar { tone: Tone; cells: string[]; /** a guitarra segue o acorde do compasso */ follow?: boolean }
@@ -22,7 +38,8 @@ export interface Band {
   /** notas possíveis para as vozes «a b c» dos riffs */
   pitches: number[];
   gtr: Partial<Record<Part, Guitar>>;
-  drums: Record<Part, Kit[]>;
+  drums: Partial<Record<Part, Kit[]>> & Record<'I' | 'V' | 'C' | 'B', Kit[]>;
+  hit: Hit;
   lead?: Partial<Record<Part, { kind: LeadKind; up: number; rhythms: string[] }>>;
   arp?: Partial<Record<Part, { kind: ArpKind; up: number; figure: number[] }>>;
   pad?: Partial<Record<Part, PadKind>>;
@@ -67,7 +84,8 @@ export const BANDS: Record<string, Band> = {
     band: 'Faísca Solta', style: 'Rock alternativo a abrir', story: 'A banda do próprio Uli: rápida, luminosa, com refrão para cantar.',
     bpm: 168, root: 40, scale: MIN, progs: ['0m 8M 3M 10M'], pitches: [3, 5, 7, 8, 10, 12],
     gtr: { V: { tone: 'crunch', cells: ['p p p p a - p p b - p p c - a -'] }, C: { tone: 'metal', cells: ['P - - P - - P - - - P - - - P -'], follow: true } },
-    drums: { I: [ROCK], V: [ROCK], C: [BIG], B: [PUNK] }, forms: ['IVCB'],
+    drums: { I: [ROCK], V: [ROCK], C: [BIG], B: [PUNK] }, forms: ['IVPCSC'],
+    hit: { intro: true, stop: true, fills: true, solo: 'fast', hookKind: 'gtr', shout: ['x...............', '................'] },
   },
   egipto: {
     band: 'Escaravelho de Ferro', style: 'Heavy clássico a galope', story: 'Cavalgada no deserto, escala oriental e duas guitarras a cantar juntas.',
@@ -80,7 +98,8 @@ export const BANDS: Record<string, Band> = {
     },
     drums: { I: [{ ...WAR, i: ['x...x.x.x...x.x.'] }, MARCH], V: [GALLOP], C: [FOURBIG, BIG], B: [MARCH] },
     lead: { C: { kind: 'twin', up: 36, rhythms: ['x - x - x - - - x - x - x - x -', 'x - - - x - x - x - - - x - x -', 'x - - x - - x - x - - - - - x -'] } },
-    arp: { I: { kind: 'harp', up: 36, figure: [0, 1, 2, 1, 3, 2, 1, 2] } }, pad: { C: 'men' }, forms: ['IVCB', 'IVCV', 'VCBC', 'IVBC'],
+    arp: { I: { kind: 'harp', up: 36, figure: [0, 1, 2, 1, 3, 2, 1, 2] } }, pad: { C: 'men' }, forms: ['IVPCSC', 'IVCSVC', 'IVPCSC', 'IVCBSC'],
+    hit: { intro: true, stop: false, fills: true, solo: 'twin', hookKind: 'twin' },
   },
   b612: {
     band: 'Rosa de Aço', style: 'Groove metal', story: 'Um planeta pequeno com um riff enorme, pesado e gingão.',
@@ -93,7 +112,8 @@ export const BANDS: Record<string, Band> = {
     },
     drums: { I: [SOFT, ROCK], V: [GROOVE, SHUFFLE], C: [BIG, SHUFFLE], B: [HALF] },
     lead: { C: { kind: 'gtr', up: 24, rhythms: ['x - - - - - x - x - - - - - - -', 'x - - x - - x - - - x - x - - -'] } },
-    arp: { I: { kind: 'harp', up: 24, figure: [0, 2, 3, 2, 4, 3, 2, 1] } }, forms: ['IVCB', 'VCVC', 'IVCV', 'VBVC'],
+    arp: { I: { kind: 'harp', up: 24, figure: [0, 2, 3, 2, 4, 3, 2, 1] } }, forms: ['IVPCBC', 'IVCSVC', 'IVPCSC', 'IVCBVC'],
+    hit: { intro: false, stop: true, fills: true, solo: 'slow', hookKind: 'gtr', breakShout: ['x...............', '................'] },
   },
   jardim: {
     band: 'Sebes Tortas', style: 'Nu metal aos saltos', story: 'Afinação muito baixa, ressalto, notas tortas e uma voz que resmunga.',
@@ -105,8 +125,9 @@ export const BANDS: Record<string, Band> = {
       B: { tone: 'metal', cells: ['P - . . p p . . P - . . a - . .'] },
     },
     drums: { I: [SOFT, BOUNCE], V: [BOUNCE], C: [HALF, GROOVE], B: [GROOVE] },
-    lead: { V: { kind: 'hum', up: 24, rhythms: ['. . . . x - x - . . x - - - . .', '. . x - . . x - x - - - . . . .'] }, C: { kind: 'hum', up: 36, rhythms: ['x - - - - - x - x - - - x - - -', 'x - - x - - - - x - x - - - - -'] } },
-    forms: ['IVCB', 'VCVC', 'IVCV', 'IVBC'],
+    lead: { V: { kind: 'clean', up: 24, rhythms: ['. . . . x - x - . . x - - - . .', '. . x - . . x - x - - - . . . .'] }, C: { kind: 'gtr', up: 24, rhythms: ['x - - - - - x - x - - - x - - -', 'x - - x - - - - x - x - - - - -'] } },
+    forms: ['IVPCBC', 'IVCBVC', 'IVPCBC', 'IVCBPC'],
+    hit: { intro: false, stop: true, fills: true, solo: 'slow', hookKind: 'gtr', breakShout: ['x.......x.......', '................'] },
   },
   demoniaco: {
     band: 'Grilhões', style: 'Groove em afinação funda', story: 'A guitarra mais grave do jogo, aos solavancos, com melodia torta por cima.',
@@ -119,7 +140,8 @@ export const BANDS: Record<string, Band> = {
     },
     drums: { I: [WAR, HALF], V: [GROOVE], C: [{ k: ['xxxx..x.xxxx..x.'], s: ['....X.......X...'], c: ['X.......X.......'] }, DOUBLE], B: [HALF] },
     lead: { C: { kind: 'gtr', up: 24, rhythms: ['x - - - x - - - x - - - x - x -', 'x - - - - - - - x - - - x - - -'] } },
-    pad: { I: 'men' }, forms: ['IVCB', 'VCBC', 'IVCV', 'VBCV'],
+    pad: { I: 'men' }, forms: ['IVPCBC', 'IVCBVC', 'IVCSBC', 'IVPCBC'],
+    hit: { intro: false, stop: true, fills: true, solo: 'fast', hookKind: 'gtr', breakShout: ['x...............', '........x.......'] },
   },
   glaciar: {
     band: 'Sepulcro Branco', style: 'Death metal gelado', story: 'Lento a esmagar, depois uma nevasca de palhetadas e bombo duplo.',
@@ -132,7 +154,8 @@ export const BANDS: Record<string, Band> = {
     },
     drums: { I: [DOOM], V: [DOUBLE, { k: ['x.x.x.x.x.x.x.x.'], s: ['.x.x.x.x.x.x.x.x'], r: ['x.x.x.x.x.x.x.x.'] }], C: [DOOM, HALF], B: [DOOM] },
     lead: { C: { kind: 'gtr', up: 24, rhythms: ['x - - - - - - - x - - - - - - -', 'x - - - x - - - x - - - - - - -'] } },
-    pad: { I: 'men', C: 'men' }, forms: ['IVCB', 'VCBC', 'ICVC', 'IVCV'],
+    pad: { I: 'men', C: 'men' }, forms: ['IVCSBC', 'IVCBVC', 'IVPCSC', 'IVCSVC'],
+    hit: { intro: false, stop: false, fills: true, solo: 'slow', hookKind: 'gtr' },
   },
   relogio: {
     band: 'Mola Mestra', style: 'Industrial marcial', story: 'Tiquetaque, bigornas e riffs secos; um sino dá as horas.',
@@ -144,7 +167,8 @@ export const BANDS: Record<string, Band> = {
     },
     drums: { I: [MACHINE], V: [{ ...FOUR, x: ['..............x.', '................'], i: ['x.x.x.x.x.x.x.x.'] }], C: [{ ...FOURBIG, x: ['....x.......x...'] }], B: [MACHINE] },
     lead: { I: { kind: 'bell', up: 36, rhythms: ['x - - - x - - - x - - - x - - -'] }, C: { kind: 'bell', up: 36, rhythms: ['x - x - x - x - x - x - x - x -', 'x - - - x - x - x - - - x - x -'] } },
-    pad: { C: 'men' }, forms: ['IVCB', 'IVCV', 'VCBC', 'IVBC'],
+    pad: { C: 'men' }, forms: ['IVPCBC', 'IVCBVC', 'IVPCSC', 'IVCBPC'],
+    hit: { intro: false, stop: true, fills: false, solo: 'slow', hookKind: 'bell', shout: ['x.......x.......', '................'], breakShout: ['x...x...x...x...'] },
   },
   biblioteca: {
     band: 'Tomo Proibido', style: 'Neoclássico progressivo', story: 'Cravo a correr pelas estantes e guitarras gémeas em escala antiga.',
@@ -157,7 +181,8 @@ export const BANDS: Record<string, Band> = {
     drums: { I: [NONE, SOFT], V: [ROCK, GALLOP], C: [DOUBLE, BIG], B: [MARCH] },
     arp: { I: { kind: 'harp', up: 36, figure: [0, 1, 2, 3, 4, 3, 2, 1] }, C: { kind: 'harp', up: 36, figure: [4, 3, 2, 1, 2, 1, 0, 1] } },
     lead: { C: { kind: 'twin', up: 36, rhythms: ['x - - - x - x - x - - - x - - -', 'x - x - - - x - x - x - x - - -'] } },
-    pad: { I: 'strings' }, forms: ['IVCB', 'IVCV', 'ICVC', 'VCBC'],
+    pad: { I: 'strings' }, forms: ['IVPCSC', 'IVCSVC', 'IVPCSC', 'IVCSPC'],
+    hit: { intro: false, stop: false, fills: true, solo: 'twin', hookKind: 'twin' },
   },
   elfico: {
     band: 'Orvalho Negro', style: 'Doom gótico', story: 'Harpa entre as árvores, vozes a duas e guitarras que caem devagar.',
@@ -168,8 +193,9 @@ export const BANDS: Record<string, Band> = {
     },
     drums: { I: [NONE], V: [SOFT], C: [DOOM], B: [SOFT] },
     arp: { I: { kind: 'harp', up: 36, figure: [0, 1, 2, 3, 4, 3, 2, 1] }, B: { kind: 'harp', up: 36, figure: [4, 2, 3, 1, 2, 0, 1, 2] } },
-    lead: { V: { kind: 'hum', up: 24, rhythms: ['x - - - - - - - x - - - x - - -', 'x - - - - - x - - - - - - - - -'] }, C: { kind: 'soprano', up: 36, rhythms: ['x - - - - - - - x - - - x - - -', 'x - - - x - - - x - - - - - - -'] } },
-    pad: { I: 'strings', C: 'both', B: 'strings' }, forms: ['IVCB', 'ICVC', 'IVCB', 'VCBC'],
+    lead: { V: { kind: 'clean', up: 24, rhythms: ['x - - - - - - - x - - - x - - -', 'x - - - - - x - - - - - - - - -'] }, C: { kind: 'soprano', up: 36, rhythms: ['x - - - - - - - x - - - x - - -', 'x - - - x - - - x - - - - - - -'] } },
+    pad: { I: 'strings', C: 'both', B: 'strings' }, forms: ['IVCSC', 'IVCBC', 'IVPCSC', 'IVCSVC'],
+    hit: { intro: false, stop: false, fills: false, solo: 'slow', hookKind: 'gtr' },
   },
   viking: {
     band: 'Corvos do Jarl', style: 'Death melódico de remadores', story: 'Tambores no cais, galope de remos e duas guitarras a cantar em terceiras.',
@@ -181,7 +207,8 @@ export const BANDS: Record<string, Band> = {
     },
     drums: { I: [WAR], V: [GALLOP], C: [FOURBIG, DOUBLE], B: [{ ...WAR, s: ['................', '................', '................', '........x.x.XXXX'] }] },
     lead: { C: { kind: 'twin', up: 36, rhythms: ['x - x - x - - - x - x - x - x -', 'x - - - x - x - x - - - x - - -', 'x - - x - - x - x - x - - - x -'] } },
-    pad: { I: 'men', C: 'men', B: 'men' }, forms: ['IVCB', 'IVCV', 'VCBC', 'ICVC'],
+    pad: { I: 'men', C: 'men', B: 'men' }, forms: ['IVPCSC', 'IVCBVC', 'IVPCSC', 'IVCSBC'],
+    hit: { intro: true, stop: false, fills: true, solo: 'twin', hookKind: 'twin', shout: ['x...............', '................', '................', '................'] },
   },
   mandala: {
     band: 'Sétimo Anel', style: 'Progressivo em compasso 7/8', story: 'Conta sete e roda: riffs que nunca assentam e sinos de templo.',
@@ -195,7 +222,8 @@ export const BANDS: Record<string, Band> = {
     },
     drums: { I: [ODD], V: [ODD], C: [BIG, HALF], B: [ODDBIG] },
     lead: { C: { kind: 'bell', up: 36, rhythms: ['x - - - x - - - x - - - x - - -', 'x - - x - - x - x - - - - - - -'] } },
-    pad: { I: 'men', C: 'choir' }, forms: ['IVCB', 'IVCV', 'VCBC', 'IVBC'],
+    pad: { I: 'men', C: 'choir' }, forms: ['IVCSVC', 'IVCBVC', 'IVCSBC', 'IVCBSC'],
+    hit: { intro: false, stop: false, fills: false, solo: 'slow', hookKind: 'gtr' },
   },
   tinta: {
     band: 'Abissal', style: 'Post-metal atmosférico', story: 'Ondas limpas com eco que crescem até a maré rebentar.',
@@ -208,7 +236,8 @@ export const BANDS: Record<string, Band> = {
     drums: { I: [NONE, PULSE], V: [SOFT, COSMIC], C: [HALF, BIG], B: [SOFT] },
     arp: { I: { kind: 'piano', up: 36, figure: [2, 3, 4, 3] }, B: { kind: 'piano', up: 36, figure: [4, 3, 2, 1] } },
     lead: { C: { kind: 'gtr', up: 36, rhythms: ['x - - - - - - - x - - - - - - -', 'x - - - - - x - - - - - x - - -'] } },
-    pad: { B: 'strings', C: 'choir' }, forms: ['IVCB', 'VCBC', 'IVCV', 'IVBC'],
+    pad: { B: 'strings', C: 'choir' }, forms: ['IVCBC', 'IVPCSC', 'IVCSC', 'IVCBC'],
+    hit: { intro: false, stop: false, fills: false, solo: 'slow', hookKind: 'gtr' },
   },
   neon: {
     band: 'Curto-Circuito', style: 'Industrial eletrónico', story: 'Sintetizadores a metralhar, batida de máquina e guitarra aos cortes.',
@@ -220,7 +249,8 @@ export const BANDS: Record<string, Band> = {
     drums: { I: [PULSE, MACHINE], V: [ELECTRO], C: [FOURBIG], B: [ELECTRO, PULSE] },
     arp: { I: { kind: 'synth', up: 24, figure: [0, 2, 4, 2, 0, 3, 4, 3, 0, 2, 4, 2, 1, 3, 4, 3] }, V: { kind: 'synth', up: 24, figure: [0, -1, 0, 2, -1, 0, 3, -1, 0, -1, 4, 0, -1, 2, 0, -1] }, B: { kind: 'synth', up: 36, figure: [4, 3, 2, 0, 4, 3, 2, 0, 3, 2, 1, 0, 4, -1, 4, -1] } },
     lead: { C: { kind: 'synth', up: 36, rhythms: ['x - - x - - x - x - x - - - x -', 'x - - - x - x - - - x - x - - -'] } },
-    forms: ['IVCB', 'VCBC', 'IVCV', 'IVBC'],
+    forms: ['IVPCBC', 'IVCBVC', 'IVPCSC', 'IVCBPC'],
+    hit: { intro: true, stop: true, fills: false, solo: 'synth', hookKind: 'synth', breakShout: ['x...............', '................'] },
   },
   galactico: {
     band: 'Legião Quasar', style: 'Power metal épico', story: 'Bombo duplo à velocidade da luz, coro e refrões de herói.',
@@ -233,7 +263,8 @@ export const BANDS: Record<string, Band> = {
     drums: { I: [MARCH], V: [GALLOP, DOUBLE], C: [DOUBLE], B: [HALF] },
     arp: { I: { kind: 'synth', up: 36, figure: [0, 2, 3, 4, 3, 2, 3, 4] } },
     lead: { C: { kind: 'soprano', up: 24, rhythms: ['x - - - - - x - x - - - x - - -', 'x - - - x - - - x - x - x - - -'] }, B: { kind: 'twin', up: 36, rhythms: ['x - x - x - x - x - - - x - - -', 'x x x - x x x - x - - - x - - -'] } },
-    pad: { I: 'both', C: 'both' }, forms: ['IVCB', 'IVCV', 'ICVC', 'VCBC'],
+    pad: { I: 'both', C: 'both' }, forms: ['IVPCSC', 'IVCSVC', 'IVPCSC', 'IVCSPC'],
+    hit: { intro: true, stop: true, fills: true, solo: 'twin', hookKind: 'twin', shout: ['x...............', '................'] },
   },
   estelar: {
     band: 'Pó de Cometa', style: 'Metal espacial', story: 'Cordas a flutuar, sinos de estrela e um refrão que abre o céu.',
@@ -245,7 +276,8 @@ export const BANDS: Record<string, Band> = {
     drums: { I: [PULSE], V: [COSMIC], C: [BIG, FOURBIG], B: [PULSE] },
     arp: { I: { kind: 'synth', up: 36, figure: [0, 2, 4, 3, 1, 3, 4, 2] }, B: { kind: 'synth', up: 36, figure: [4, 2, 3, 1, 2, 0, 3, 1] } },
     lead: { C: { kind: 'synth', up: 36, rhythms: ['x - - - - - - - x - - - x - - -', 'x - - - x - - - x - - - - - x -'] }, B: { kind: 'bell', up: 36, rhythms: ['x - - - x - - - x - - - x - - -'] } },
-    pad: { I: 'strings', V: 'strings', C: 'both', B: 'strings' }, forms: ['IVCB', 'ICVC', 'VCBC', 'IVCV'],
+    pad: { I: 'strings', V: 'strings', C: 'both', B: 'strings' }, forms: ['IVPCSC', 'IVCSVC', 'IVCBC', 'IVPCSC'],
+    hit: { intro: false, stop: false, fills: true, solo: 'synth', hookKind: 'synth' },
   },
   angelico: {
     band: 'Véu de Cinza', style: 'Metal gótico sinfónico', story: 'Piano e coro à porta do céu; a banda entra a meio tempo e a soprano levanta voo.',
@@ -257,7 +289,8 @@ export const BANDS: Record<string, Band> = {
     drums: { I: [NONE], V: [SOFT, HALF], C: [HALF, BIG], B: [SOFT] },
     arp: { I: { kind: 'piano', up: 24, figure: [0, 2, 3, 4, 5, 4, 3, 2] }, V: { kind: 'piano', up: 24, figure: [0, 1, 2, 3, 4, 3, 2, 1] }, B: { kind: 'piano', up: 36, figure: [3, 2, 1, 0, 3, 2, 1, 0] } },
     lead: { V: { kind: 'soprano', up: 24, rhythms: ['x - - - - - - - x - - - x - x -', 'x - - - - - x - - - - - - - . .'] }, C: { kind: 'soprano', up: 36, rhythms: ['x - - - - - - - x - - - x - - -', 'x - - - - - x - x - - - - - - -'] } },
-    pad: { I: 'strings', V: 'strings', C: 'both', B: 'choir' }, forms: ['IVCB', 'ICVC', 'IVCB', 'VCBC'],
+    pad: { I: 'strings', V: 'strings', C: 'both', B: 'choir' }, forms: ['IVPCSC', 'IVCBC', 'IVPCBC', 'IVCSVC'],
+    hit: { intro: false, stop: true, fills: true, solo: 'slow', hookKind: 'gtr' },
   },
   animal: {
     band: 'Tambor da Savana', style: 'Groove tribal', story: 'Timbalões da manada, coros de caçada e guitarras de pata pesada.',
@@ -268,8 +301,9 @@ export const BANDS: Record<string, Band> = {
       B: { tone: 'fuzz', cells: ['P - - . . . . . a - - . . . . .'] },
     },
     drums: { I: [TRIBE], V: [TRIBE, GROOVE], C: [TRIBEBIG], B: [TRIBE] },
-    lead: { C: { kind: 'hum', up: 24, rhythms: ['x - . x - . x - x - - - . . . .', 'x - - - x - - - x - x - x - - -'] } },
-    pad: { I: 'men', B: 'men' }, forms: ['IVCB', 'VCBC', 'IVCV', 'IVBC'],
+    lead: { C: { kind: 'gtr', up: 24, rhythms: ['x - . x - . x - x - - - . . . .', 'x - - - x - - - x - x - x - - -'] } },
+    pad: { I: 'men', B: 'men' }, forms: ['IVPCBC', 'IVCBVC', 'IVPCBC', 'IVCBSC'],
+    hit: { intro: false, stop: true, fills: true, solo: 'slow', hookKind: 'gtr', shout: ['x...x...........', '................'], breakShout: ['x...x...x.x.x...'] },
   },
   rockstar: {
     band: 'A Lenda e os Cacos', style: 'Grunge', story: 'Estrofe limpa e arrastada, refrão com a guitarra a rasgar.',
@@ -280,7 +314,8 @@ export const BANDS: Record<string, Band> = {
       B: { tone: 'crunch', cells: ['p p p p p p p p am am am am bm bm bm bm'] },
     },
     drums: { I: [SOFT], V: [SOFT, ROCK], C: [PUNK, BIG], B: [FOUR] },
-    lead: { V: { kind: 'hum', up: 24, rhythms: ['. . x - x - - - x - - - . . . .', 'x - - - - - x - x - - - - - . .'] }, C: { kind: 'hum', up: 36, rhythms: ['x - - - - - x - x - - - x - - -', 'x - - x - - - - x - - - x - x -'] } },
-    forms: ['IVCB', 'VCVC', 'IVCV', 'VCBC'],
+    lead: { V: { kind: 'clean', up: 24, rhythms: ['. . x - x - - - x - - - . . . .', 'x - - - - - x - x - - - - - . .'] }, C: { kind: 'gtr', up: 24, rhythms: ['x - - - - - x - x - - - x - - -', 'x - - x - - - - x - - - x - x -'] } },
+    forms: ['IVPCSC', 'IVPCVC', 'IVCSVC', 'IVPCBC'],
+    hit: { intro: false, stop: true, fills: true, solo: 'slow', hookKind: 'gtr', shout: ['x...............', '................', '................', '................'] },
   },
 };
