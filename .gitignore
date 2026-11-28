@@ -6,3 +6,6 @@ android/local.properties
 *.log
 .env
 .claude
+
+# notas de trabalho: ficam só neste computador
+notas/

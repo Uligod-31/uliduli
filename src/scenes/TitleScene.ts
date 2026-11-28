@@ -6,6 +6,7 @@ import { drawLogo } from '../three/menuArt';
 import { sfx } from '../core/audio';
 import { MENU, music } from '../audio/player';
 import { openJukebox } from '../ui/jukebox';
+import { check } from '../core/update';
 import { save } from '../core/save';
 import { stage } from '../three/Stage';
 import { warmMenus } from '../core/prewarm';
@@ -161,7 +162,16 @@ export class TitleScene extends Phaser.Scene {
     const dot = this.add.circle(64, 50, 8, 0xff2030);
     this.tweens.add({ targets: dot, alpha: 0.1, duration: 600, yoyo: true, repeat: -1 });
     this.add.text(84, 38, 'REC  ·  SETOR B-612', { fontFamily: FONT, fontSize: '20px', color: '#eceef3' }).setAlpha(0.85);
-    this.add.text(W - 58, 38, 'v' + __APP_VERSION__, { fontFamily: FONT, fontSize: '20px', color: '#9aa0ae' }).setOrigin(1, 0);
+    // tocar na versão procura uma atualização na hora
+    const ver = this.add.text(W - 58, 38, 'v' + __APP_VERSION__, { fontFamily: FONT, fontSize: '20px', color: '#9aa0ae' }).setOrigin(1, 0);
+    ver.setInteractive({ hitArea: new Phaser.Geom.Rectangle(-50, -24, ver.width + 90, ver.height + 56), hitAreaCallback: Phaser.Geom.Rectangle.Contains, useHandCursor: true });
+    ver.on('pointerup', async () => {
+      ver.setText('a procurar…');
+      const found = await check();
+      if (!this.scene.isActive()) return;
+      ver.setText(found ? 'v' + found : 'está em dia ✓');
+      this.time.delayedCall(2200, () => ver.setText('v' + __APP_VERSION__));
+    });
     const coord = this.add.text(W - 58, 62, '', { fontFamily: FONT, fontSize: '16px', color: '#9aa0ae' }).setOrigin(1, 0);
     this.time.addEvent({ delay: 140, loop: true, callback: () => { coord.setText(`SINAL ${(60 + Math.random() * 35) | 0}%`); } });
   }
