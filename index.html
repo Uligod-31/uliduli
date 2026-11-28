@@ -35,7 +35,7 @@
     @keyframes ld { from { transform: translateX(-100%); } to { transform: translateX(260%); } }
     #splash.hide { opacity: 0; pointer-events: none; }
   </style>
-  <script type="module" crossorigin src="./assets/index-B9ZVS5Hf.js"></script>
+  <script type="module" crossorigin src="./assets/index-DDZQJP2J.js"></script>
 </head>
 <body>
   <div id="game"></div>
@@ -51,7 +51,7 @@
   </div></div>
   <script>
     if ('serviceWorker' in navigator && location.protocol.startsWith('http') && !/^(localhost|127\.|\[::1\])/.test(location.hostname)) {
-      window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+      window.addEventListener('load', () => navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {}));
     }
   </script>
 </body>
