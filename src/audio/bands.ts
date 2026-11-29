@@ -4,6 +4,7 @@
 // «an bn cn pn» notas soltas, «-» prolonga, «.» pausa. No refrão, a nota-base («p») é o acorde do momento.
 import type { ArpKind, DrumKey, LeadKind, PadKind } from './render';
 import type { Tone } from './amps';
+import { t } from '../core/i18n';
 
 export type Part = 'I' | 'V' | 'P' | 'C' | 'S' | 'B';
 
@@ -319,3 +320,6 @@ export const BANDS: Record<string, Band> = {
     hit: { intro: false, stop: true, fills: true, solo: 'slow', hookKind: 'gtr', shout: ['x...............', '................', '................', '................'] },
   },
 };
+
+// Na língua de quem joga: o nome, o género e a história de cada banda (as notas não mudam).
+for (const b of Object.values(BANDS)) { b.band = t(b.band); b.style = t(b.style); b.story = t(b.story); }

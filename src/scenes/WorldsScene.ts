@@ -6,11 +6,12 @@ import { WORLDS } from '../worlds';
 import { worldPreview } from '../art/thumb';
 import { save } from '../core/save';
 import { ensureWorldCard, CARD_H } from '../core/prewarm';
+import { t } from '../core/i18n';
 
 export class WorldsScene extends Phaser.Scene {
   private fromDive = false;
   constructor() { super('Worlds'); }
-  init(d?: { dive?: boolean }) { this.fromDive = !!d?.dive; }
+  init(d?: { dive?: boolean }) { this.fromDive = !!d?.dive; this.sys.settings.data = {}; }
 
   create() {
     music.play(MENU);
@@ -38,8 +39,8 @@ export class WorldsScene extends Phaser.Scene {
       const name = this.add.text(256, y + 24, wd.name, { fontFamily: FONT, fontSize: '34px', fontStyle: 'bold', color: toHex(lighten(wd.pal.accent, 0.3)), stroke: '#05060b', strokeThickness: 6 });
       const tag = this.add.text(256, y + 70, wd.tagline, { fontFamily: FONT, fontSize: '22px', color: UI.text, wordWrap: { width: 410 }, lineSpacing: 4, stroke: '#05060b', strokeThickness: 4 });
       const status = wd.ready
-        ? `★ ${save.stars(wd.id)} / ${wd.levels.length * 3}  ·  ${save.completed(wd.id)}/${wd.levels.length} níveis`
-        : 'Em breve';
+        ? t('★ {0} / {1}  ·  {2}/{3} níveis', save.stars(wd.id), wd.levels.length * 3, save.completed(wd.id), wd.levels.length)
+        : t('Em breve');
       const st = this.add.text(256, y + CARD_H - 44, status, { fontFamily: FONT, fontSize: '24px', fontStyle: 'bold', color: wd.ready ? '#ffffff' : UI.textDim, stroke: '#05060b', strokeThickness: 5 });
       list.add([card, prev, frame, name, tag, st]);
 
@@ -55,7 +56,7 @@ export class WorldsScene extends Phaser.Scene {
     // cabeçalho por cima da lista
     const head = this.add.graphics().setDepth(10);
     head.fillGradientStyle(0x05070d, 0x05070d, 0x05070d, 0x05070d, 0.97, 0.97, 0.55, 0.55); head.fillRect(0, 0, W, 170);
-    chromeHeading(this, W / 2 + 30, 84, 'Mundos', 420).setDepth(11);
+    chromeHeading(this, W / 2 + 30, 84, t('Mundos'), 420).setDepth(11);
     signatureLine(this, 166).setDepth(11);
     button(this, 110, 80, 160, 80, '‹', () => this.scene.start('Title'), 'ghost', 44).setDepth(11);
     const foot = this.add.graphics().setDepth(10);

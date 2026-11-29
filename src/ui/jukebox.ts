@@ -6,6 +6,7 @@ import { MENU, TrackRef, music } from '../audio/player';
 import { sfx } from '../core/audio';
 import { save } from '../core/save';
 import { WORLDS } from '../worlds';
+import { t } from '../core/i18n';
 
 const CSS = `
 #disco { position: fixed; inset: 0; z-index: 20; overflow-y: auto; touch-action: pan-y; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
@@ -57,17 +58,17 @@ export function openJukebox(scene: Phaser.Scene, focus?: string) {
   if (!document.getElementById('disco-css')) { const s = el('style'); s.id = 'disco-css'; s.textContent = CSS; document.head.appendChild(s); }
   scene.input.enabled = false;
   const root = el('div'); root.id = 'disco';
-  root.setAttribute('role', 'dialog'); root.setAttribute('aria-label', 'Discoteca');
+  root.setAttribute('role', 'dialog'); root.setAttribute('aria-label', t('Discoteca'));
   for (const t of ['pointerdown', 'pointerup', 'touchstart', 'touchmove', 'touchend', 'mousedown', 'mouseup', 'wheel']) root.addEventListener(t, (e) => { if (t.endsWith('up') || t === 'touchend') sfx.unlock(); e.stopPropagation(); });
 
   const col = el('div', 'col'), head = el('header'), close = el('button', 'close', '×');
-  close.type = 'button'; close.setAttribute('aria-label', 'Fechar a Discoteca');
-  head.append(el('h1', '', 'Discoteca'), close);
-  col.append(head, el('p', 'lead', 'Cada mundo tem a sua banda e cada nível o seu tema. Também podes pôr músicas tuas num mundo: ficam só neste aparelho.'));
-  if (save.mute) col.append(el('p', 'warn', 'O som do jogo está desligado. Liga-o no menu para ouvires.'));
+  close.type = 'button'; close.setAttribute('aria-label', t('Fechar a Discoteca'));
+  head.append(el('h1', '', t('Discoteca')), close);
+  col.append(head, el('p', 'lead', t('Cada mundo tem a sua banda e cada nível o seu tema. Também podes pôr músicas tuas num mundo: ficam só neste aparelho.')));
+  if (save.mute) col.append(el('p', 'warn', t('O som do jogo está desligado. Liga-o no menu para ouvires.')));
   root.append(col);
 
-  const worlds = [{ id: 'menu', name: 'Menu inicial', titles: [MENU.title] }, ...WORLDS.filter((w) => w.ready).map((w) => ({ id: w.id, name: w.name, titles: w.levels.map((l) => l.title) }))];
+  const worlds = [{ id: 'menu', name: t('Menu inicial'), titles: [MENU.title] }, ...WORLDS.filter((w) => w.ready).map((w) => ({ id: w.id, name: w.name, titles: w.levels.map((l) => l.title) }))];
   let asked = '';
   const painters: (() => void)[] = [];
 
@@ -82,40 +83,50 @@ export function openJukebox(scene: Phaser.Scene, focus?: string) {
     let mine: MyFile[] = [], warn = '';
 
     const paint = () => {
-      name.textContent = mine.length ? 'A minha música' : band.band;
-      style.textContent = mine.length ? (mine.length === 1 ? '1 ficheiro teu' : `${mine.length} ficheiros teus`) : band.style;
+      name.textContent = mine.length ? t('A minha música') : band.band;
+      style.textContent = mine.length ? (mine.length === 1 ? t('1 ficheiro teu') : t('{0} ficheiros teus', mine.length)) : band.style;
       card.classList.toggle('on', music.now?.world === w.id);
       if (body.hidden) return;
       body.textContent = '';
-      body.append(el('p', 'story', mine.length ? `A tocar os teus ficheiros em vez de ${band.band}.` : band.story));
+      body.append(el('p', 'story', mine.length ? t('A tocar os teus ficheiros em vez de {0}.', band.band) : band.story));
       const list = el('ol');
       w.titles.forEach((title, level) => {
         const b = el('button'), key = `${w.id}:${level}`, playing = music.now?.world === w.id && music.now.level === level;
         b.type = 'button'; b.classList.toggle('playing', playing);
         const file = mine.length ? mine[level % mine.length].name : '';
         b.append(el('b', '', playing ? '♫' : String(level + 1)), el('span', '', file ? `${title}: ${file}` : title));
-        if (asked === key && !playing) b.append(el('em', '', 'a preparar…'));
+        if (asked === key && !playing) b.append(el('em', '', t('a preparar…')));
         b.addEventListener('click', () => { asked = key; sfx.unlock(); music.play({ world: w.id, level, title }); painters.forEach((p) => p()); });
         list.append(b);
       });
-      const actions = el('div', 'actions'), pick = el('label', 'mine', mine.length ? 'Escolher outros ficheiros' : '＋ Pôr a minha música'), input = el('input');
+      const actions = el('div', 'actions'), pick = el('label', 'mine', mine.length ? t('Escolher outros ficheiros') : t('＋ Pôr a minha música')), input = el('input');
       input.type = 'file'; input.accept = 'audio/*,.mp3,.m4a,.aac,.ogg,.wav,.flac'; input.multiple = true;
       input.addEventListener('change', async () => {
         const chosen = input.files;
         const files = Array.from({ length: chosen?.length ?? 0 }, (_, i) => chosen![i]).sort((a, b) => a.name.localeCompare(b.name, 'pt', { numeric: true }));
         if (!files.length) return;
         mine = files.map((f) => ({ name: f.name, blob: f }));
-        warn = (await library.set(w.id, mine)) ? '' : 'Não houve espaço para guardar: os ficheiros ficam só até fechares o jogo.';
+        warn = (await library.set(w.id, mine)) ? '' : t('Não houve espaço para guardar: os ficheiros ficam só até fechares o jogo.');
         asked = `${w.id}:0`; music.play({ world: w.id, level: 0, title: w.titles[0] }); music.refresh(); paint();
       });
       pick.append(input); actions.append(pick);
       if (mine.length) {
-        const back = el('button', '', `Voltar a ${band.band}`); back.type = 'button';
+        const back = el('button', '', t('Voltar a {0}', band.band)); back.type = 'button';
         back.addEventListener('click', async () => { await library.remove(w.id); mine = []; warn = ''; music.refresh(); paint(); });
         actions.append(back);
       }
+      if (w.id !== 'menu') {
+        const live = el('button', '', t('▶ Ver a banda em palco')); live.type = 'button';
+        live.addEventListener('click', () => {
+          const level = music.now?.world === w.id ? music.now.level : 0;
+          const key = scene.scene.key, back = { key, data: key === 'Levels' ? { world: focus ?? w.id } : undefined };
+          shut(false);
+          scene.scene.start('Concert', { world: w.id, level, back });
+        });
+        actions.prepend(live);
+      }
       body.append(list, actions);
-      if (w.id !== 'menu') body.append(el('p', 'story', 'Com vários ficheiros, vão por ordem de nome: o primeiro no nível 1, o segundo no nível 2, e assim por diante.'));
+      if (w.id !== 'menu') body.append(el('p', 'story', t('Com vários ficheiros, vão por ordem de nome: o primeiro no nível 1, o segundo no nível 2, e assim por diante.')));
       if (warn) body.append(el('p', 'warn', warn));
     };
     const toggle = (open = body.hidden) => { body.hidden = !open; card.classList.toggle('open', open); top.setAttribute('aria-expanded', String(open)); paint(); };

@@ -6,6 +6,8 @@ import { LevelsScene } from './scenes/LevelsScene';
 import { GameScene } from './scenes/GameScene';
 import { GalleryScene } from './scenes/GalleryScene';
 import { TutorialScene } from './scenes/TutorialScene';
+import { ConcertScene } from './scenes/palco';
+import { WorkshopScene } from './scenes/WorkshopScene';
 import { stage } from './three/Stage';
 import { snap } from './three/snap';
 import { sfx } from './core/audio';
@@ -21,7 +23,7 @@ const game = new Phaser.Game({
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   render: { antialias: true, roundPixels: false },
   input: { activePointers: 2 },
-  scene: [TitleScene, WorldsScene, LevelsScene, GameScene, GalleryScene, TutorialScene],
+  scene: [TitleScene, WorldsScene, LevelsScene, GameScene, GalleryScene, TutorialScene, ConcertScene, WorkshopScene],
 });
 
 // útil para depuração no browser
@@ -32,7 +34,28 @@ const game = new Phaser.Game({
 (window as any).__update = check;
 
 // o jogo atualiza-se sozinho, mas nunca a meio de um nível nem com a Discoteca aberta
-initUpdates({ busy: () => game.scene.isActive('Game') || !!document.getElementById('disco') });
+initUpdates({ busy: () => game.scene.isActive('Game') || game.scene.isActive('Concert') || game.scene.isActive('Workshop') || !!document.querySelector('.folha') || !!document.getElementById('disco') });
+
+// uma ligação com um labirinto (#m=ULI1-…) abre a Oficina com ele
+const arrived = () => {
+  const code = /^#m=(ULI1-[A-Za-z0-9_-]+)/.exec(location.hash)?.[1];
+  if (!code) return;
+  history.replaceState(null, '', location.pathname + location.search);
+  pending = code;
+  open();
+};
+let pending: string | undefined;
+const open = () => {
+  if (!pending) return;
+  const active = game.scene.getScenes(true)[0];
+  if (!active || active.scene.key === 'Game') { window.setTimeout(open, 600); return; } // nunca interrompe um nível
+  document.querySelector('.folha')?.dispatchEvent(new CustomEvent('fechar'));
+  document.getElementById('disco')?.querySelector<HTMLButtonElement>('.close')?.click();
+  const code = pending; pending = undefined;
+  active.scene.start('Workshop', { code });
+};
+window.addEventListener('hashchange', arrived);
+game.events.once('ready', () => window.setTimeout(arrived, 300));
 
 // os telemóveis só deixam haver som depois de um toque: qualquer toque serve
 for (const t of ['pointerup', 'touchend', 'keydown']) window.addEventListener(t, () => sfx.unlock(), { capture: true, passive: true });

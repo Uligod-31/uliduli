@@ -4,6 +4,7 @@ import { SR, Bus, bus, filters, midiHz, mix, place } from './dsp';
 import { Cab, Tone, amp, bassNote, cabOf, cabinet, cleanAmp, pluck, sat } from './amps';
 import { Drum, drumKit } from './drums';
 import { Vowel, bell, harp, piano, pingPong, reverb, shout, strings, synth, voice } from './instruments';
+import { Note, barsOf, track } from './score';
 
 export type LeadKind = 'gtr' | 'twin' | 'clean' | 'soprano' | 'hum' | 'bell' | 'synth' | 'harp';
 export type ArpKind = 'piano' | 'harp' | 'synth';
@@ -12,6 +13,8 @@ export type PadKind = 'choir' | 'men' | 'strings' | 'both';
 export type DrumKey = 'k' | 's' | 'h' | 'o' | 'c' | 'r' | 'z' | 't' | 'w' | 'x' | 'i';
 
 export interface Section {
+  /** que parte da música é (I introdução, V estrofe, P subida, C refrão, S solo, B quebra) */
+  part?: string;
   /** número de compassos */
   n: number;
   /** passos por compasso (16 = 4/4; 14 = 7/8; 12 = 6/8) */
@@ -50,8 +53,6 @@ export interface Song {
 
 export interface Rendered { l: Float32Array; r: Float32Array; sampleRate: number; seconds: number; kicks: number[] }
 
-interface Note { at: number; len: number; semi: number; mark: string }
-
 const MINOR = [0, 2, 3, 5, 7, 8, 10];
 /** a segunda voz da dupla de guitarras: uma terceira abaixo, dentro da escala da música */
 const third = (semi: number, scale: number[]) => {
@@ -61,42 +62,6 @@ const third = (semi: number, scale: number[]) => {
   const d = deg - 2;
   return (oct + Math.floor(d / scale.length)) * 12 + scale[(d + scale.length) % scale.length];
 };
-
-function tokens(bar: string, steps: number, where: string): string[] {
-  const t = bar.trim().split(/\s+/);
-  if (t.length !== steps) throw new Error(`${where}: compasso com ${t.length} passos em vez de ${steps}: "${bar}"`);
-  return t;
-}
-
-/** Os compassos da música, um a um: onde começam e quantos passos têm. */
-function barsOf(song: Song) {
-  const list: { s: Section; si: number; b: number; start: number; steps: number }[] = [];
-  let start = 0;
-  for (const [si, s] of song.form.entries()) {
-    for (let b = 0; b < s.n; b++) { const steps = s.steps ?? 16; list.push({ s, si, b, start, steps }); start += steps; }
-  }
-  return { list, steps: start };
-}
-
-/** Lê uma pista inteira (todas as secções) e junta as notas prolongadas, mesmo entre compassos. */
-function track(song: Song, key: 'g' | 'l' | 'p' | 'bass', keep: (s: Section) => boolean = () => true): Note[] {
-  const out: Note[] = [];
-  let cur: Note | null = null;
-  for (const { s, si, b, start, steps } of barsOf(song).list) {
-    const bars = s[key];
-    if (!bars || !bars.length || !keep(s)) { cur = null; continue; }
-    tokens(bars[b % bars.length], steps, `${song.id} secção ${si + 1} ${key}`).forEach((tk, i) => {
-      if (tk === '-') { if (cur) cur.len++; return; }
-      cur = null;
-      if (tk === '.') return;
-      const m = /^(-?\d+)([a-z]?)$/.exec(tk);
-      if (!m) throw new Error(`${song.id}: passo desconhecido "${tk}"`);
-      cur = { at: start + i, len: 1, semi: Number(m[1]), mark: m[2] };
-      out.push(cur);
-    });
-  }
-  return out;
-}
 
 /** a que secção pertence cada passo */
 const sectionAt = (song: Song) => { const map: Section[] = []; for (const { s, start, steps } of barsOf(song).list) for (let i = 0; i < steps; i++) map[start + i] = s; return map; };

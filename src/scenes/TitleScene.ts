@@ -11,6 +11,7 @@ import { save } from '../core/save';
 import { stage } from '../three/Stage';
 import { warmMenus } from '../core/prewarm';
 import { WORLDS } from '../worlds';
+import { t, LANG, setLang } from '../core/i18n';
 
 export class TitleScene extends Phaser.Scene {
   private shown = false;
@@ -62,7 +63,7 @@ export class TitleScene extends Phaser.Scene {
     this.time.delayedCall(900, glitch);
     this.tweens.add({ targets: [cy, mg, main], y: '+=8', duration: 2600, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
 
-    const sub2 = this.add.text(W / 2, 100, 'OS ADULTOS CRESCERAM. TU NÃO.', { fontFamily: FONT, fontSize: '19px', color: '#ff86e8', fontStyle: 'bold', stroke: '#05060b', strokeThickness: 5 }).setOrigin(0.5);
+    const sub2 = this.add.text(W / 2, 100, t('OS ADULTOS CRESCERAM. TU NÃO.'), { fontFamily: FONT, fontSize: '19px', color: '#ff86e8', fontStyle: 'bold', stroke: '#05060b', strokeThickness: 5 }).setOrigin(0.5);
     sub2.setStyle({ letterSpacing: 6 } as any);
     this.tweens.add({ targets: sub2, alpha: 0.25, duration: 90, yoyo: true, repeat: -1, repeatDelay: 1700 + Math.random() * 1200 });
 
@@ -73,22 +74,24 @@ export class TitleScene extends Phaser.Scene {
     const select = (i: number) => {
       const w = ready[i];
       name.setText(w.name.toUpperCase()).setScale(Math.min(1, 640 / Math.max(1, name.setScale(1).width)));
-      info.setText(`★ ${save.stars(w.id)} / ${w.levels.length * 3}   ·   toca noutro planeta ou desliza`);
+      info.setText(t('★ {0} / {1}   ·   toca noutro planeta ou desliza', save.stars(w.id), w.levels.length * 3));
       this.tweens.add({ targets: [name, info], alpha: { from: 0, to: 1 }, duration: 260 });
     };
 
-    neoButton(this, 230, 1078, 360, 112, 'Jogar aqui', '01', () => this.dive(), true, 40);
-    this.squareButton(484, 1078, 112, '♫', '68px', () => openJukebox(this));
-    this.squareButton(608, 1078, 112, 'i', '88px', () => {
+    neoButton(this, 198, 1078, 320, 112, t('Jogar aqui'), '01', () => this.dive(), true, 38);
+    this.squareButton(420, 1078, 100, '♫', '62px', () => openJukebox(this));
+    this.squareButton(532, 1078, 100, 'i', '80px', () => {
       this.cameras.main.fadeOut(180, 5, 6, 11);
       this.time.delayedCall(190, () => this.scene.start('Tutorial'));
     });
-    neoButton(this, W / 2 - 207, 1190, 206, 80, 'Mundos', '02', () => this.scene.start('Worlds'), false, 26);
-    neoButton(this, W / 2 + 7, 1190, 206, 80, 'Galeria', '03', () => this.scene.start('Gallery'), false, 26);
-    const snd = neoButton(this, W / 2 + 214, 1190, 192, 80, save.mute ? 'Som: off' : 'Som: on', '04', () => {
+    const soundSign = () => [t('som'), save.mute ? '✕' : '✓'].join(String.fromCharCode(10));
+    const snd = this.squareButton(644, 1078, 100, soundSign(), '32px', () => {
       sfx.setMute(!save.mute);
-      snd.txt.setText(save.mute ? 'Som: off' : 'Som: on');
-    }, false, 24);
+      snd.setText(soundSign());
+    });
+    neoButton(this, W / 2 - 216, 1190, 208, 80, t('Mundos'), '02', () => this.scene.start('Worlds'), false, 26);
+    neoButton(this, W / 2 + 2, 1190, 208, 80, t('Galeria'), '03', () => this.scene.start('Gallery'), false, 26);
+    neoButton(this, W / 2 + 220, 1190, 208, 80, t('Oficina'), '04', () => this.scene.start('Workshop'), false, 26);
 
     // película: linhas de varrimento, faixa que desce e cantos de mira
     if (!this.textures.exists('scan')) {
@@ -118,13 +121,13 @@ export class TitleScene extends Phaser.Scene {
     this.events.once('shutdown', () => { stage.onOrbitFlash = undefined; window.removeEventListener('deviceorientation', tilt); stage.stop(); });
   }
 
-  /** Botões quadrados: «♫» abre a Discoteca, «i» abre o tutorial. */
+  /** Botões quadrados: «♫» abre a Discoteca, «i» abre o tutorial, «som» liga e desliga o som. */
   private squareButton(x: number, y: number, s: number, sign: string, size: string, action: () => void) {
     const key = `plate_${s}_${s}_0`;
     if (!this.textures.exists(key)) this.textures.addCanvas(key, drawPlate(s, s, false, 2));
     const img = this.add.image(0, -22, key).setScale(0.5);
     // «i» minúsculo, em letra serifada (as outras letras da app só têm maiúsculas)
-    const t = this.add.text(0, -2, sign, { fontFamily: "Georgia,'Times New Roman',serif", fontSize: size, color: '#f4f7ff', fontStyle: 'bold italic', stroke: '#05060b', strokeThickness: 7 }).setOrigin(0.5);
+    const t = this.add.text(0, -2, sign, { fontFamily: "Georgia,'Times New Roman',serif", fontSize: size, color: '#f4f7ff', fontStyle: 'bold italic', stroke: '#05060b', strokeThickness: 7, align: 'center', lineSpacing: -6 }).setOrigin(0.5);
     try { (t as any).postFX?.addGlow(0xff4fd8, 2.5, 0, false, 0.1, 8); } catch { /* sem FX */ }
     const c = this.add.container(x, y, [img, t]);
     c.setSize(s, s).setInteractive({ useHandCursor: true });
@@ -134,6 +137,7 @@ export class TitleScene extends Phaser.Scene {
       this.tweens.add({ targets: c, scale: 0.93, duration: 60, yoyo: true });
       action();
     });
+    return t;
   }
 
   /** Jogar: a câmara mergulha no planeta escolhido e abre os níveis desse mundo. */
@@ -150,6 +154,17 @@ export class TitleScene extends Phaser.Scene {
     if (!this.shown && stage.frames > 4) { this.shown = true; document.getElementById('splash')?.classList.add('hide'); }
   }
 
+  /** «PT | EN»: um toque muda a língua do jogo. */
+  private languageSwitch() {
+    const x = 58, y = 104;
+    const g = this.add.graphics();
+    g.fillStyle(0x15161a, 0.9); g.fillRoundedRect(x - 6, y - 20, 126, 40, 20);
+    g.fillGradientStyle(UI.g1, UI.g3, UI.g1, UI.g3, 1); g.fillRect(LANG === 'pt' ? x + 6 : x + 66, y + 12, 42, 4);
+    const both: Phaser.GameObjects.Text[] = (['pt', 'en'] as const).map((lang, i) => this.add.text(x + 27 + i * 60, y - 3, lang.toUpperCase(), { fontFamily: FONT, fontSize: '21px', fontStyle: 'bold', color: lang === LANG ? '#ffffff' : '#7a8092' }).setOrigin(0.5));
+    const z = this.add.rectangle(x + 57, y, 138, 60, 0xffffff, 0.001).setInteractive({ useHandCursor: true });
+    z.on('pointerup', (p: Phaser.Input.Pointer) => { if (p.getDistance() > 16 || this.diving) return; sfx.ui(); both[0].setAlpha(0.5); setLang(LANG === 'pt' ? 'en' : 'pt'); });
+  }
+
   /** Moldura técnica: cantos de mira, REC e coordenadas. */
   private hud() {
     const g = this.add.graphics();
@@ -161,18 +176,19 @@ export class TitleScene extends Phaser.Scene {
     g.lineStyle(1, 0x5b92ff, 0.5); g.beginPath(); g.moveTo(m + 70, 70); g.lineTo(W - m - 70, 70); g.strokePath();
     const dot = this.add.circle(64, 50, 8, 0xff2030);
     this.tweens.add({ targets: dot, alpha: 0.1, duration: 600, yoyo: true, repeat: -1 });
-    this.add.text(84, 38, 'REC  ·  SETOR B-612', { fontFamily: FONT, fontSize: '20px', color: '#eceef3' }).setAlpha(0.85);
+    this.add.text(84, 38, t('REC  ·  SETOR B-612'), { fontFamily: FONT, fontSize: '20px', color: '#eceef3' }).setAlpha(0.85);
     // tocar na versão procura uma atualização na hora
     const ver = this.add.text(W - 58, 38, 'v' + __APP_VERSION__, { fontFamily: FONT, fontSize: '20px', color: '#9aa0ae' }).setOrigin(1, 0);
     ver.setInteractive({ hitArea: new Phaser.Geom.Rectangle(-50, -24, ver.width + 90, ver.height + 56), hitAreaCallback: Phaser.Geom.Rectangle.Contains, useHandCursor: true });
     ver.on('pointerup', async () => {
-      ver.setText('a procurar…');
+      ver.setText(t('a procurar…'));
       const found = await check();
       if (!this.scene.isActive()) return;
-      ver.setText(found ? 'v' + found : 'está em dia ✓');
+      ver.setText(found ? 'v' + found : t('está em dia ✓'));
       this.time.delayedCall(2200, () => ver.setText('v' + __APP_VERSION__));
     });
+    this.languageSwitch();
     const coord = this.add.text(W - 58, 62, '', { fontFamily: FONT, fontSize: '16px', color: '#9aa0ae' }).setOrigin(1, 0);
-    this.time.addEvent({ delay: 140, loop: true, callback: () => { coord.setText(`SINAL ${(60 + Math.random() * 35) | 0}%`); } });
+    this.time.addEvent({ delay: 140, loop: true, callback: () => { coord.setText(t('SINAL {0}%', (60 + Math.random() * 35) | 0)); } });
   }
 }

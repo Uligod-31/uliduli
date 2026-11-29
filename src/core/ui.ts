@@ -24,7 +24,9 @@ export function button(scene: Phaser.Scene, x: number, y: number, w: number, h: 
   const txt = scene.add.text(0, -1, label.toUpperCase(), { fontFamily: FONT_HEAD, fontSize: `${Math.round(fontSize * 1.12)}px`, color: '#f4f7ff', fontStyle: 'bold', stroke: '#05060b', strokeThickness: Math.max(4, Math.round(fontSize / 5)) }).setOrigin(0.5);
   txt.setStyle({ letterSpacing: 2 } as any);
   const orig = txt.setText.bind(txt);
-  (txt as any).setText = (v: any) => orig(String(v).toUpperCase());
+  const fit = () => txt.setScale(Math.min(1, (w - 34) / Math.max(1, txt.width)));
+  (txt as any).setText = (v: any) => { orig(String(v).toUpperCase()); fit(); return txt; };
+  fit();
   const c = scene.add.container(x, y, [img, txt]) as Btn;
   c.txt = txt;
   c.setSize(w, h).setInteractive({ useHandCursor: true });

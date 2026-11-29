@@ -5,6 +5,7 @@ import { portraitImage } from '../art/thumb';
 import { FONT, UI, W, H, toHex } from '../core/theme';
 import { sfx } from '../core/audio';
 import { drawPlate } from '../three/menuArt';
+import { t } from '../core/i18n';
 
 /** Diálogo curto com retrato 3D + balão. Toca para avançar. */
 export function playDialogue(scene: Phaser.Scene, lines: Line[], onDone: () => void) {
@@ -22,7 +23,7 @@ export function playDialogue(scene: Phaser.Scene, lines: Line[], onDone: () => v
 
   const name = scene.add.text(84, 910, '', { fontFamily: FONT, fontSize: '30px', fontStyle: 'bold', color: '#fff', stroke: '#05060b', strokeThickness: 6 });
   const text = scene.add.text(84, 962, '', { fontFamily: FONT, fontSize: '32px', color: UI.text, wordWrap: { width: W - 170 }, lineSpacing: 8, stroke: '#05060b', strokeThickness: 5 });
-  const next = scene.add.text(W - 80, 1136, 'tocar ▸', { fontFamily: FONT, fontSize: '24px', color: toHex(UI.blue) }).setOrigin(1, 0.5);
+  const next = scene.add.text(W - 80, 1136, t('tocar ▸'), { fontFamily: FONT, fontSize: '24px', color: toHex(UI.blue) }).setOrigin(1, 0.5);
   root.add([name, text, next]);
   scene.tweens.add({ targets: next, alpha: 0.35, duration: 600, yoyo: true, repeat: -1 });
 

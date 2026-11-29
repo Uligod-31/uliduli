@@ -10,6 +10,15 @@ export function mulberry32(seed: number): () => number {
   };
 }
 
+/**
+ * Ordena por uma chave calculada UMA vez para cada elemento (a menor primeiro).
+ * Nunca sortear dentro do comparador de `sort`: o número de comparações muda de navegador para navegador
+ * e o mesmo nível sairia diferente em cada telemóvel.
+ */
+export function sortByKey<T>(arr: T[], key: (x: T) => number): T[] {
+  return arr.map((x) => ({ x, k: key(x) })).sort((a, b) => a.k - b.k).map((o) => o.x);
+}
+
 export function shuffle<T>(arr: T[], rng: () => number): T[] {
   for (let i = arr.length - 1; i > 0; i--) {
     const j = Math.floor(rng() * (i + 1));

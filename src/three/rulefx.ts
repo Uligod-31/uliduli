@@ -50,6 +50,63 @@ function label(color: string, size = 0.5) {
 }
 const css = (n: number) => '#' + n.toString(16).padStart(6, '0');
 
+/** material de luz pura: soma-se à imagem e atravessa o nevoeiro */
+const light = (color: number, k: number, opacity: number) => new THREE.MeshBasicMaterial({ color: hdr(color, k), transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false });
+
+/** O que corre dentro de um feixe: pulsos de luz que mostram para onde vai e grãos de areia que se acendem ao passar. */
+function beamFlow() {
+  const group = new THREE.Group(), rng = mulberry32(77);
+  const SPEED = 2.4, GAP = 1.3, PER_UNIT = 9;
+  interface Path { pts: THREE.Vector3[]; at: number[]; total: number; pulses: THREE.Sprite[]; grains: THREE.Points; seeds: Float32Array }
+  let paths: Path[] = [];
+  const where = (p: Path, s: number, out: THREE.Vector3) => {
+    let i = 0;
+    while (i + 2 < p.pts.length && p.at[i + 1] < s) i++;
+    const span = p.at[i + 1] - p.at[i] || 1;
+    return out.copy(p.pts[i]).lerp(p.pts[i + 1], Math.max(0, Math.min(1, (s - p.at[i]) / span)));
+  };
+  const v = new THREE.Vector3();
+  return {
+    group,
+    add(pts: THREE.Vector3[], color: number) {
+      if (pts.length < 2) return;
+      const at = [0];
+      for (let i = 1; i < pts.length; i++) at.push(at[i - 1] + pts[i].distanceTo(pts[i - 1]));
+      const total = at[at.length - 1];
+      const pulses = Array.from({ length: Math.max(1, Math.floor(total / GAP)) }, () => {
+        const s = glowSprite(color, 0.44, 0.9); s.material.fog = false; s.material.color.copy(hdr(color, 1.6)); s.renderOrder = 6; group.add(s); return s;
+      });
+      const n = Math.min(260, Math.ceil(total * PER_UNIT)), seeds = new Float32Array(n * 3);
+      for (let i = 0; i < n * 3; i++) seeds[i] = rng();
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+      const grains = new THREE.Points(g, new THREE.PointsMaterial({ color: hdr(0xfff0c0, 1.8), size: 0.05, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false }));
+      grains.frustumCulled = false; grains.renderOrder = 6; group.add(grains);
+      paths.push({ pts, at, total, pulses, grains, seeds });
+    },
+    update(t: number) {
+      for (const p of paths) {
+        p.pulses.forEach((s, i) => {
+          const d = (t * SPEED + (i * p.total) / p.pulses.length) % p.total;
+          where(p, d, s.position);
+          s.scale.setScalar(0.44 * Math.min(1, d * 2, (p.total - d) * 2 + 0.2));
+        });
+        const pos = p.grains.geometry.attributes.position as THREE.BufferAttribute, n = pos.count;
+        for (let i = 0; i < n; i++) {
+          const a = p.seeds[i * 3], b = p.seeds[i * 3 + 1], c = p.seeds[i * 3 + 2];
+          where(p, (a * p.total + t * (0.25 + b * 0.6)) % p.total, v);
+          const r = 0.05 + c * 0.22, th = b * 6.283 + t * (0.8 + c * 1.6);
+          pos.setXYZ(i, v.x + Math.cos(th) * r, v.y + Math.sin(th) * r * 0.8, v.z + Math.sin(th + a * 6.283) * r);
+        }
+        pos.needsUpdate = true;
+      }
+    },
+    clear() {
+      for (const p of paths) { for (const s of p.pulses) { group.remove(s); s.material.dispose(); } group.remove(p.grains); p.grains.geometry.dispose(); (p.grains.material as THREE.Material).dispose(); }
+      paths = [];
+    },
+  };
+}
+
 interface GateObj { g: Gate; root: THREE.Group; open: number; cur: number; apply(u: number, t: number): void; at: THREE.Vector3 }
 interface Anim { (dt: number, t: number): void }
 
@@ -359,10 +416,11 @@ export function buildRuleFx(m: Maze, cellPos: CellPos): RuleFx {
   const mirrors: { it: Item; disc: THREE.Group; cur: number; to: number }[] = [];
   const seals: { j: number; mat: THREE.MeshBasicMaterial; glow: THREE.Sprite; spin: THREE.Group; lit: boolean }[] = [];
   const beamGroup = new THREE.Group();
+  const flow = beamFlow();
   let beamKey = '';
   if (m.mech === 'sun') {
     const bronze = std(0xd9a441, 0x7a4a08, 0.7, 0.22, 0.85), sandstone = std(0xcfa968, 0x5a3f14, 0.4, 0.9), dark = std(0x3a2c18, 0x150c02, 0.5, 0.8);
-    group.add(beamGroup);
+    group.add(beamGroup, flow.group);
     for (const it of m.items!) {
       const r = itemBase(it);
       if (it.kind === 'mirror') {
@@ -385,7 +443,9 @@ export function buildRuleFx(m: Maze, cellPos: CellPos): RuleFx {
       const o = new THREE.Group(), at = cellPos(B.src), back = [[0, 1], [-1, 0], [0, -1], [1, 0]][B.dir];
       o.position.set(at.x + back[0] * 0.78, 0, at.z + back[1] * 0.78);
       o.add(mesh(new THREE.CylinderGeometry(0.11, 0.19, BEAM_Y + 0.08, 4), sandstone, 0, (BEAM_Y + 0.08) / 2, 0), mesh(new THREE.BoxGeometry(0.4, 0.1, 0.4), dark, 0, 0.05, 0));
-      const sun = glowSprite(PAIR[j], 0.95, 0.9); sun.position.y = BEAM_Y + 0.12; o.add(sun, mesh(new THREE.OctahedronGeometry(0.14), neon(0xffe9a0, 2.4), 0, BEAM_Y + 0.12, 0, false));
+      const sun = glowSprite(PAIR[j], 1.2, 0.95); sun.position.y = BEAM_Y + 0.12; sun.material.fog = false;
+      const core = neon(0xffe9a0, 2.4); core.fog = false;
+      o.add(sun, mesh(new THREE.OctahedronGeometry(0.14), core, 0, BEAM_Y + 0.12, 0, false));
       group.add(o);
     }
     for (const g of m.gates!) {
@@ -399,7 +459,8 @@ export function buildRuleFx(m: Maze, cellPos: CellPos): RuleFx {
     anims.push((dt, t) => {
       for (const x of mirrors) { x.cur += (x.to - x.cur) * Math.min(1, dt * 10); x.disc.rotation.y = x.cur; x.disc.position.y = BEAM_Y + Math.sin(t * 2 + x.it.id) * 0.02; }
       for (const s of seals) { s.spin.rotation.y = t * (s.lit ? 3 : 0.7); s.glow.material.opacity = s.lit ? 0.75 + 0.2 * Math.sin(t * 8) : 0.12; }
-      for (const o of beamGroup.children as THREE.Mesh[]) { const u = o.userData as { k: number }; o.scale.x = o.scale.z = u.k * (1 + 0.16 * Math.sin(t * 13 + o.id)); }
+      for (const o of beamGroup.children as THREE.Mesh[]) { const u = o.userData as { k?: number }; if (u.k) o.scale.x = o.scale.z = u.k * (1 + 0.16 * Math.sin(t * 13 + o.id)); }
+      flow.update(t);
     });
   }
   /** refaz os feixes de luz quando os espelhos mudam */
@@ -408,6 +469,7 @@ export function buildRuleFx(m: Maze, cellPos: CellPos): RuleFx {
     if (key === beamKey) return;
     beamKey = key;
     for (const o of [...beamGroup.children] as THREE.Mesh[]) { beamGroup.remove(o); o.geometry.dispose(); (o.material as THREE.Material).dispose(); }
+    flow.clear();
     const up = new THREE.Vector3(0, 1, 0);
     m.beams!.forEach((B, j) => {
       const { cells, hit } = traceBeam(m, j, w);
@@ -420,15 +482,27 @@ export function buildRuleFx(m: Maze, cellPos: CellPos): RuleFx {
         const turned = m.items!.find((it) => it.kind === 'mirror' && it.c === last);
         if (!turned) pts.push(end.clone().addScaledVector(out, 0.6));
       }
+      // cada feixe tem a sua cor cheia: o primeiro em ouro, o segundo em fúcsia
+      const [core, deep] = j ? [0xff6ae0, 0xe02bc0] : [0xffc21a, 0xff6a00];
       for (let i = 0; i + 1 < pts.length; i++) {
         const a = pts[i].clone().setY(BEAM_Y), b = pts[i + 1].clone().setY(BEAM_Y), d = b.clone().sub(a), len = d.length();
         if (len < 0.01) continue;
-        for (const [rad, k, op] of [[0.022, 2.6, 1], [0.075, 1.2, 0.28]] as const) {
-          const o = mesh(new THREE.CylinderGeometry(rad, rad, len + 0.02, 10, 1, true), new THREE.MeshBasicMaterial({ color: hdr(j ? 0xff9ae6 : 0xffd45a, k), transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }), 0, 0, 0, false);
+        // fio incandescente, halo e um véu largo; nada disto se apaga no nevoeiro
+        for (const [rad, color, k, op] of [[0.032, core, 2.1, 1], [0.09, deep, 1.2, 0.34], [0.22, deep, 0.85, 0.1]] as const) {
+          const o = mesh(new THREE.CylinderGeometry(rad, rad, len + 0.02, 10, 1, true), light(color, k, op), 0, 0, 0, false);
           o.position.copy(a).addScaledVector(d, 0.5); o.quaternion.setFromUnitVectors(up, d.clone().normalize()); o.userData.k = 1; o.renderOrder = 5;
           beamGroup.add(o);
         }
+        // a projeção no chão: um contorno escuro por baixo da cor, para se ler até sobre areia clara
+        const angle = Math.atan2(d.x, d.z);
+        for (const [wide, color, op, y, order] of [[0.4, 0x120a02, 0.6, 0.028, 2], [0.15, deep, 0.95, 0.034, 3]] as const) {
+          const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: op, depthWrite: false, toneMapped: false, fog: false });
+          const strip = mesh(new THREE.PlaneGeometry(wide, len + wide * 0.5).rotateX(-Math.PI / 2), mat, 0, 0, 0, false);
+          strip.position.copy(a).addScaledVector(d, 0.5).setY(y); strip.rotation.y = angle; strip.renderOrder = order;
+          beamGroup.add(strip);
+        }
       }
+      flow.add(pts.map((q) => q.clone().setY(BEAM_Y)), core);
     });
   };
 

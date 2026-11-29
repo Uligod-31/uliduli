@@ -1,7 +1,7 @@
 // Mecânicas dos mundos (lógica pura, sem gráficos): gelo que escorrega, lava que avança e anéis que rodam.
 // Um único solver (procura em largura sobre célula + rotações + chamas) calcula o par, as pistas e prova que há sempre saída.
 import { Maze, MechKind, DIRS, OPP, generate, neighbor, canPass, distFrom, MazeOpts } from './maze';
-import { mulberry32, shuffle } from './rng';
+import { mulberry32, shuffle, sortByKey } from './rng';
 import { RULES, isRule, startState, stateSpace } from './rules';
 import { buildRuleLevel } from './rulegen';
 
@@ -369,10 +369,9 @@ function buildPlanet(m: Maze, seed: number, want: number) {
   for (let r = 0; r < m.rows; r++) { const row = Array.from({ length: m.cols }, (_, c) => r * m.cols + c).filter((i) => !m.solid[i]); if (row.length >= 4) pairs.push({ a: row[row.length - 1], b: row[0], d: 1, far: dd(row[row.length - 1], row[0]) }); }
   for (let c = 0; c < m.cols; c++) { const col = Array.from({ length: m.rows }, (_, r) => r * m.cols + c).filter((i) => !m.solid[i]); if (col.length >= 4) pairs.push({ a: col[col.length - 1], b: col[0], d: 2, far: dd(col[col.length - 1], col[0]) }); }
   // preferem-se as passagens que poupam mais caminho, com um pouco de acaso, e sem repetir células
-  pairs.sort((x, y) => y.far + rng() * 8 - (x.far + rng() * 8));
   const used = new Set<number>();
   let n = 0;
-  for (const p of pairs) {
+  for (const p of sortByKey(pairs, (x) => -(x.far + rng() * 8))) {
     if (n >= want) break;
     if (used.has(p.a) || used.has(p.b)) continue;
     used.add(p.a); used.add(p.b); n++;

@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { t } from '../core/i18n';
 
 export type CharKind = 'uli' | 'pimpa' | 'lagarta' | 'sorriso' | 'rainha' | 'raposa' | 'rei' | 'acendedor' | 'carcereiro' | 'geada' | 'relojoeiro' | 'bibliotecario' | 'dama' | 'jarl' | 'esfinge' | 'mestra' | 'polvo' | 'glitch' | 'comandante' | 'cartografa' | 'serafim' | 'leao' | 'lenda';
 
@@ -27,6 +28,8 @@ export const CHAR_NAMES: Record<CharKind, string> = {
   leao: 'O Velho Leão',
   lenda: 'A Lenda do Rock',
 };
+for (const k of Object.keys(CHAR_NAMES) as CharKind[]) CHAR_NAMES[k] = t(CHAR_NAMES[k]);
+
 export const CHAR_COLORS: Record<CharKind, number> = {
   uli: 0x5b92ff,
   pimpa: 0xc9a8ff,

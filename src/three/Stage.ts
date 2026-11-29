@@ -15,6 +15,8 @@ import { makeUli, makeGuard, animateFlame } from './nightmare';
 import { makeAnimal, Animal, Beast } from './animals';
 import { makeTitleGiant, TitleGiant } from './titlegiant';
 import { OrbitTitle } from './orbit';
+import { Concert } from './concert';
+import type { DuelFx } from './duelfx';
 import { Weather, Mist } from './weather';
 import type { Weather as WeatherMode } from '../worlds';
 import { sfx } from '../core/audio';
@@ -106,6 +108,8 @@ export class Stage {
   private giant?: TitleGiant;
   orbit?: OrbitTitle;
   private orbitCache?: OrbitTitle;
+  concert?: Concert;
+  private duel?: DuelFx;
   /** 0..1: clarão do mergulho num planeta (para o ecrã inicial desenhar por cima) */
   onOrbitFlash?: (a: number) => void;
   private weather = new Weather();
@@ -277,6 +281,40 @@ export class Stage {
     this.fx.uniforms.grade.value = 0; this.fx.uniforms.lift.value = 0; this.fx.uniforms.danger.value = 0; this.fx.uniforms.dim.value = 0; this.fx.uniforms.low.value = 0; this.fx.uniforms.flash.value = 0; this.fx.uniforms.warp.value = 0; this.renderer.toneMappingExposure = 1.15;
     this.view = 'follow';
   }
+  /** A banda em palco ocupa o cenário inteiro (o labirinto sai; volta no próximo `load`). */
+  loadConcert(c: Concert) {
+    this.clear();
+    this.maze = undefined;
+    this.concert = c;
+    this.scene.add(c.group);
+    const night = new THREE.Color(0x0a0b12);
+    this.scene.background = night; this.scene.fog = new THREE.Fog(night, 20, 40);
+    this.showActors(false);
+    const u = this.fx.uniforms;
+    u.grade.value = 0; u.lift.value = 0.12; u.danger.value = 0; u.dim.value = 0; u.low.value = 0; u.flash.value = 0; u.warp.value = 0; u.tilt.value = 0;
+    this.renderer.toneMappingExposure = 1.25;
+    this.camera.fov = 52; this.camera.updateProjectionMatrix();
+    this.weather.visible = false; this.mist.group.visible = false;
+  }
+  private dropConcert() {
+    if (!this.concert) return;
+    this.scene.remove(this.concert.group); disposeTree(this.concert.group); this.concert = undefined;
+    this.scene.background = null;
+    this.showActors(true);
+    this.camera.fov = 58; this.camera.updateProjectionMatrix();
+  }
+  private showActors(on: boolean) {
+    this.uli.visible = on; this.portal.visible = on; this.trail.mesh.visible = on; this.trail.dots.visible = on;
+    if (!on) { this.hemi.intensity = 0; this.sun.intensity = 0; this.rim.intensity = 0; this.lamp.intensity = 0; }
+  }
+
+  /** Concerto do Guardião: junta ao nível o guardião gigante, os focos e as muralhas de som. */
+  setDuel(d: DuelFx) { this.dropDuel(); this.duel = d; this.scene.add(d.group); }
+  private dropDuel() {
+    if (!this.duel) return;
+    this.scene.remove(this.duel.group); this.duel.dispose(); this.duel = undefined;
+  }
+
   private dropOrbit() {
     if (!this.orbit) return;
     this.scene.remove(this.orbit.group); this.orbit.onFlash = undefined; this.orbit.onSelect = undefined; this.orbit = undefined; // fica em cache
@@ -308,6 +346,8 @@ export class Stage {
 
   private clear() {
     this.dropOrbit();
+    this.dropConcert();
+    this.dropDuel();
     for (const g of this.targets) this.scene.remove(g), disposeTree(g);
     this.targets = [];
     for (const r of this.roses.values()) this.scene.remove(r), disposeTree(r);
@@ -596,8 +636,8 @@ export class Stage {
     if (mode === 'title') this.placeCamera(0, true);
     this.sun.castShadow = mode !== 'title' && this.quality < 2;
     this.fx.uniforms.tilt.value = mode === 'title' || this.quality >= 2 ? 0 : 0.12;
-    this.weather.visible = mode !== 'title' && this.quality < 3;
-    this.mist.group.visible = mode !== 'title';
+    this.weather.visible = mode !== 'title' && this.quality < 3 && !this.concert;
+    this.mist.group.visible = mode !== 'title' && !this.concert;
     if (!this.raf) { this.last = performance.now(); this.loop(); }
   }
   private dropGiant() {
@@ -724,6 +764,14 @@ export class Stage {
 
   private step(dt: number) {
     if (this.orbit) { this.stepOrbit(dt); return; }
+    if (this.concert) {
+      this.fx.uniforms.time.value += dt;
+      this.concert.update(dt, this.camera);
+      this.pulseCur += (this.concert.pulse - this.pulseCur) * 0.6;
+      this.fx.uniforms.pulse.value = this.pulseCur * 0.6;
+      this.bloom.strength = 0.5 + 0.35 * this.pulseCur;
+      return;
+    }
     if (!this.island || !this.scenery) return;
     const I = this.island;
     if (this.introT < 1) this.introT = Math.min(1, this.introT + dt / 2.6);
@@ -733,6 +781,7 @@ export class Stage {
     this.scenery.update(this.t, this.camera.position);
     this.weather.update(this.t, this.camLook);
     this.mist.update(this.t, this.camLook, 0.25 + 0.75 * this.dark);
+    this.duel?.update(dt, this.t);
 
     // jogador
     const wp = this.worldPlayer(this.tmp);

@@ -218,9 +218,9 @@ export function compose(worldId: string, level: number, title: string): Song {
   let verses = 0, choruses = 0;
   form.forEach((part, si) => {
     const bars = barsOf(part), steps = band.meter?.[part] ?? 16, next = form[si + 1];
-    if (part === 'P') { const s = preChorus(band, progC, bars, band.hit.stop); s.fx = ['rise']; sections.push(s); return; }
+    if (part === 'P') { const s = preChorus(band, progC, bars, band.hit.stop); s.fx = ['rise']; s.part = part; sections.push(s); return; }
     const prog = part === 'C' || part === 'I' ? progC : progV;
-    const s: Section = { n: bars };
+    const s: Section = { n: bars, part };
     if (steps !== 16) s.steps = steps;
 
     const g = band.gtr[part] ?? (part === 'S' ? band.gtr.V : part === 'B' ? band.gtr.V : undefined);

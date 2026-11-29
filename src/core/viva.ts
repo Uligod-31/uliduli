@@ -5,6 +5,7 @@ import { Maze, Element, DIRS, OPP, bestTour, distFrom } from './maze';
 import { solve, rotCell } from './mech';
 import { mulberry32, shuffle } from './rng';
 import { isRule } from './rules';
+import { t } from './i18n';
 
 export const PUDDLE = 3;      // luz extra que se perde de cada vez que se pisa uma poça
 export const REVIVE = 0.45;   // fração da luz que um Vagalume reacende quando a chama se apaga
@@ -26,6 +27,8 @@ export const ELEMENTS: Record<Element, ElementDef> = {
   gas: { name: 'GÁS', cost: 8, back: 0, color: '#e6ff7a', hex: 0xc8ff3a, tip: 'Gás: gasta 8 de luz, explode e atordoa',
     text: 'Sopra e o gás explode: abre a passagem e atordoa os guardas a 4 casas.\n\nGasta 8 de luz.' },
 };
+
+for (const e of Object.values(ELEMENTS)) { e.name = t(e.name); e.tip = t(e.tip); e.text = t(e.text); }
 
 const open = (m: Maze, a: number, b: number, dir: number, on: boolean) => {
   if (on) { m.pass[a] |= DIRS[dir].b; m.pass[b] |= DIRS[OPP[dir]].b; }

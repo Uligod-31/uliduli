@@ -2,6 +2,8 @@
 // Por isso perguntamos nós se há versão nova (ao abrir, ao voltar à app e de poucos em poucos minutos) e,
 // num momento seguro (fora de um nível), recarregamos sozinhos. As estrelas e os trilhos ficam no aparelho.
 
+import { t } from './i18n';
+
 const EVERY = 5 * 60_000;
 const TRIED = 'uliduli_update';
 
@@ -65,7 +67,7 @@ function showPill(manual: boolean) {
   if (pill) return;
   pill = document.createElement('button');
   pill.type = 'button'; pill.id = 'update-pill';
-  pill.textContent = manual ? `Há a versão ${found}. Tocar para atualizar` : `Versão ${found} pronta: entra no fim deste nível`;
+  pill.textContent = manual ? t('Há a versão {0}. Tocar para atualizar', found) : t('Versão {0} pronta: entra no fim deste nível', found);
   pill.style.cssText = 'position:fixed;left:50%;bottom:calc(8px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:30;max-width:92vw;'
     + 'padding:9px 16px;border:0;border-radius:999px;color:#fff;font:700 13px system-ui,sans-serif;background:linear-gradient(135deg,#3b74f2,#8a4bea 55%,#e02bc0);box-shadow:0 4px 18px rgba(0,0,0,.5)';
   pill.addEventListener('click', () => void apply());
@@ -79,7 +81,7 @@ function curtain(version: string) {
   d.id = 'update-curtain'; d.setAttribute('role', 'status');
   d.style.cssText = 'position:fixed;inset:0;z-index:40;display:grid;place-content:center;gap:14px;text-align:center;background:#15161a;color:#eceef3;font:700 17px system-ui,sans-serif';
   d.innerHTML = '<div></div><div style="width:180px;height:3px;margin:0 auto;border-radius:2px;background:linear-gradient(135deg,#3b74f2,#8a4bea 55%,#e02bc0)"></div>';
-  (d.firstChild as HTMLElement).textContent = `A atualizar para a versão ${version}…`;
+  (d.firstChild as HTMLElement).textContent = t('A atualizar para a versão {0}…', version);
   document.body.appendChild(d);
 }
 

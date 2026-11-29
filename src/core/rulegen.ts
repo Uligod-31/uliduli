@@ -2,7 +2,7 @@
 // que são o único acesso a uma chama ou à saída (a regra conta mesmo), espalha o que é preciso para os abrir e só
 // aceita o labirinto se o solver o completar e, onde se pode ficar preso, se nenhum estado alcançável for um beco.
 import { Maze, MazeOpts, GateKind, ItemKind, DIRS, OPP, generate, neighbor, distFrom, pathTo } from './maze';
-import { mulberry32, shuffle } from './rng';
+import { mulberry32, shuffle, sortByKey } from './rng';
 import { solve, Act, MechParams } from './mech';
 import { lightBudget } from './viva';
 import { RULES, RuleKind, startState, INK_CAP, traceBeam, SEAL_SHIFT } from './rules';
@@ -34,7 +34,7 @@ function bridges(base: Maze, target: number): Bridge[] {
 /** Escolhe até `n` pontes bem separadas, rodando pelos alvos (saída e chamas); de preferência a meio do caminho. */
 function pickBridges(m: Maze, n: number, rng: Rng): Bridge[] {
   const targets = shuffle([m.exit, ...m.rosas], rng);
-  const lists = targets.map((t) => shuffle(bridges(m, t), rng).sort((a, b) => Math.abs(a.at / a.path.length - 0.62) - Math.abs(b.at / b.path.length - 0.62) + (rng() - 0.5) * 0.5));
+  const lists = targets.map((t) => sortByKey(shuffle(bridges(m, t), rng), (b) => Math.abs(b.at / b.path.length - 0.62) + (rng() - 0.5) * 0.35));
   const out: Bridge[] = [], busy = new Set<number>();
   for (let round = 0; round < 4 && out.length < n; round++) {
     for (const list of lists) {
@@ -211,10 +211,9 @@ export function candidate(p: MechParams, opts: MazeOpts, k: number): Candidate |
       const d = reach(m, a)[b];
       if (d >= 8) walls.push([a, b, d]);
     }
-    shuffle(walls, rng).sort((x, y) => y[2] - x[2] + (rng() - 0.5) * 12);
     let suns = 0;
     const near: number[] = [];
-    for (const [a, b] of walls) {
+    for (const [a, b] of sortByKey(shuffle(walls, rng), (w) => -w[2] + (rng() - 0.5) * 8)) {
       if (suns >= Math.min(3, 1 + (lv >> 1))) break;
       if (!apartFrom(m, a, near, 3)) continue;
       m.gates.push({ a, b, dir: dirBetween(m, a, b), kind: 'sunroot', id: suns++ }); near.push(a);

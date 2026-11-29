@@ -2,6 +2,7 @@ import { MENU, music } from '../audio/player';
 import Phaser from 'phaser';
 import { W, H, UI, FONT, FONT_HEAD, brandAt } from '../core/theme';
 import { button, gradText, bgGradient, signatureLine } from '../core/ui';
+import { t } from '../core/i18n';
 
 type Pt = [number, number];
 type Root = Phaser.GameObjects.Container;
@@ -47,7 +48,7 @@ export class TutorialScene extends Phaser.Scene {
     for (let y = 0; y <= H; y += 60) { grid.beginPath(); grid.moveTo(0, y); grid.lineTo(W, y); grid.strokePath(); }
 
     // cabeçalho
-    this.add.text(W / 2, 52, 'COMO SE JOGA', { fontFamily: FONT_HEAD, fontSize: '46px', color: '#f4f7ff', fontStyle: 'bold' }).setOrigin(0.5).setStyle({ letterSpacing: 8 } as any);
+    this.add.text(W / 2, 52, t('COMO SE JOGA'), { fontFamily: FONT_HEAD, fontSize: '46px', color: '#f4f7ff', fontStyle: 'bold' }).setOrigin(0.5).setStyle({ letterSpacing: 8 } as any);
     this.pager = this.add.text(W / 2, 100, '', { fontFamily: FONT, fontSize: '20px', color: UI.textDim as string }).setOrigin(0.5);
     signatureLine(this, 134);
     button(this, W - 80, 66, 120, 70, '✕', () => this.leave(), 'ghost', 30).setDepth(5);
@@ -61,8 +62,8 @@ export class TutorialScene extends Phaser.Scene {
     this.pages = this.buildPages();
     this.dots = this.add.graphics();
 
-    this.prevBtn = button(this, 190, 1196, 280, 92, 'Anterior', () => this.go(-1), 'ghost', 28);
-    this.nextBtn = button(this, 530, 1196, 360, 92, 'Seguinte', () => this.go(1), 'primary', 32);
+    this.prevBtn = button(this, 190, 1196, 280, 92, t('Anterior'), () => this.go(-1), 'ghost', 28);
+    this.nextBtn = button(this, 530, 1196, 360, 92, t('Seguinte'), () => this.go(1), 'primary', 32);
 
     this.show(0, 0);
     this.input.on('pointerup', (p: Phaser.Input.Pointer) => {
@@ -101,7 +102,9 @@ export class TutorialScene extends Phaser.Scene {
     this.root = root;
     const pg = this.pages[n];
     pg.draw(root);
-    root.add(gradText(this, W / 2, 748, pg.title, 54));
+    const heading = gradText(this, W / 2, 748, pg.title, 54);
+    heading.setScale(Math.min(1, (W - 60) / heading.width));
+    root.add(heading);
     root.add(this.add.text(W / 2, 800, pg.body, { fontFamily: FONT, fontSize: '29px', color: '#eceef3', align: 'center', wordWrap: { width: 620 }, lineSpacing: 9 }).setOrigin(0.5, 0));
     if (old) {
       root.setAlpha(0); root.x = dir * 120;
@@ -109,7 +112,7 @@ export class TutorialScene extends Phaser.Scene {
     }
     this.pager.setText(`${n + 1} / ${this.pages.length}`);
     this.prevBtn.setAlpha(n === 0 ? 0.3 : 1);
-    this.nextBtn.txt.setText(n === this.pages.length - 1 ? 'Percebi!' : 'Seguinte');
+    this.nextBtn.txt.setText(n === this.pages.length - 1 ? t('Percebi!') : t('Seguinte'));
     const g = this.dots; g.clear();
     const N = this.pages.length, gap = 34, x0 = W / 2 - ((N - 1) * gap) / 2;
     for (let i = 0; i < N; i++) {
@@ -266,19 +269,19 @@ export class TutorialScene extends Phaser.Scene {
     const ox = W / 2 - (9 * CS) / 2, oy = PY + (PH - 7 * CS) / 2;
     return [
       {
-        title: 'O objetivo',
-        body: 'Chega ao portal de saída do labirinto. Cada nível é um labirinto novo, visto de cima e em 3D.\nPensa antes de correr: há becos sem saída por todo o lado.',
+        title: t('O objetivo'),
+        body: t('Chega ao portal de saída do labirinto. Cada nível é um labirinto novo, visto de cima e em 3D.\nPensa antes de correr: há becos sem saída por todo o lado.'),
         draw: (root) => {
           const mp = this.map(root, ox, oy, CS, MAP_A);
           this.portal(root, mp.cx(7), mp.cy(5), CS);
           this.walk(root, mp, ROUTE, 5200, true);
-          const t = this.add.text(mp.cx(7) - 50, mp.cy(5) + 6, 'SAÍDA', { fontFamily: FONT_HEAD, fontSize: '26px', color: '#ff86e8', stroke: '#05060b', strokeThickness: 5 }).setOrigin(1, 0.5);
-          root.add(t);
+          const sign = this.add.text(mp.cx(7) - 50, mp.cy(5) + 6, t('SAÍDA'), { fontFamily: FONT_HEAD, fontSize: '26px', color: '#ff86e8', stroke: '#05060b', strokeThickness: 5 }).setOrigin(1, 0.5);
+          root.add(sign);
         },
       },
       {
-        title: 'Como mexer',
-        body: 'Arrasta o joystick de vidro para um lado e a personagem anda nessa direção.\nSe o seguras, ela avança sozinha pelo corredor e dobra nas esquinas. Para na parede.',
+        title: t('Como mexer'),
+        body: t('Arrasta o joystick de vidro para um lado e a personagem anda nessa direção.\nSe o seguras, ela avança sozinha pelo corredor e dobra nas esquinas. Para na parede.'),
         draw: (root) => {
           const cx = W / 2, cy = PY + PH / 2, r = 150;
           const base = this.add.graphics(); root.add(base);
@@ -314,8 +317,8 @@ export class TutorialScene extends Phaser.Scene {
         },
       },
       {
-        title: 'Chamas',
-        body: 'As chamas 🔥 estão escondidas pelo labirinto. Ao apanhares uma, a personagem pára um instante, e ela conta para as tuas estrelas.\nO contador 🔥 no topo diz quantas já tens.',
+        title: t('Chamas'),
+        body: t('As chamas 🔥 estão escondidas pelo labirinto. Ao apanhares uma, a personagem pára um instante, e ela conta para as tuas estrelas.\nO contador 🔥 no topo diz quantas já tens.'),
         draw: (root) => {
           const mp = this.map(root, ox, oy, CS, MAP_A);
           this.portal(root, mp.cx(7), mp.cy(5), CS);
@@ -338,8 +341,8 @@ export class TutorialScene extends Phaser.Scene {
         },
       },
       {
-        title: 'Chama Viva',
-        body: 'A tua luz é a tua vida: cada passo gasta 1 e a escuridão aperta.\nCada chama 🔥 reacende-te por inteiro. Escolhe bem a ordem.',
+        title: t('Chama Viva'),
+        body: t('A tua luz é a tua vida: cada passo gasta 1 e a escuridão aperta.\nCada chama 🔥 reacende-te por inteiro. Escolhe bem a ordem.'),
         draw: (root) => {
           const mp = this.map(root, ox, oy, CS, MAP_A);
           this.portal(root, mp.cx(7), mp.cy(5), CS);
@@ -347,10 +350,10 @@ export class TutorialScene extends Phaser.Scene {
           const flames = spots.map((s) => this.rose(root, mp.cx(s.p[0]), mp.cy(s.p[1]), CS));
           const dark = this.add.graphics(), bar = this.add.graphics(); root.add(dark);
           const txt = this.add.text(W / 2, PY + 36, '', { fontFamily: FONT, fontSize: '19px', color: '#ffffff', fontStyle: 'bold', stroke: '#05060b', strokeThickness: 4 }).setOrigin(0.5);
-          const tok: Phaser.GameObjects.Container = this.walk(root, mp, ROUTE, 7600, false, (t) => {
-            const since = t - spots.reduce((a, s) => (t >= s.i ? s.i : a), 0);
+          const tok: Phaser.GameObjects.Container = this.walk(root, mp, ROUTE, 7600, false, (at) => {
+            const since = at - spots.reduce((a, s) => (at >= s.i ? s.i : a), 0);
             const left = Math.max(1, Math.round(8 - since)), f = left / 8;
-            spots.forEach((s, k) => flames[k].setVisible(t < s.i));
+            spots.forEach((s, k) => flames[k].setVisible(at < s.i));
             tok.setScale(0.65 + 0.35 * f);
             // escuridão em anéis à volta do Uli
             dark.clear();
@@ -362,16 +365,16 @@ export class TutorialScene extends Phaser.Scene {
             bar.clear(); bar.fillStyle(0x0a0b10, 0.9); bar.fillRoundedRect(PX + 40, PY + 22, PW - 80, 28, 14);
             if (f <= 0.25) { bar.fillStyle(0xff9f1a, 1); bar.fillRect(PX + 43, PY + 26, (PW - 86) * f, 20); }
             else { bar.fillGradientStyle(UI.g1, UI.g3, UI.g1, UI.g3, 1); bar.fillRect(PX + 43, PY + 26, (PW - 86) * f, 20); }
-            txt.setText(`LUZ ${left}`);
+            txt.setText(t('LUZ {0}', left));
           });
           root.add([bar, txt]);
         },
       },
       {
-        title: 'Soprar',
-        body: 'Encosta-te a uma barreira e carrega em Soprar: gasta luz, mas abre um atalho.\nNem todos compensam, e o clarão chama os guardas (o gás atordoa-os).',
+        title: t('Soprar'),
+        body: t('Encosta-te a uma barreira e carrega em Soprar: gasta luz, mas abre um atalho.\nNem todos compensam, e o clarão chama os guardas (o gás atordoa-os).'),
         draw: (root) => {
-          const rows: [string, string, string, number][] = [['Heras', '−8 de luz, devolvem 3', '❦', 0x6ee87a], ['Gelo', '−7, deixa uma poça que apaga', '❄', 0x8fdcff], ['Runa', '−6 de luz', '✧', 0xa98bff], ['Gás', '−8, explode e atordoa', '✹', 0xc8ff3a]];
+          const rows: [string, string, string, number][] = [[t('Heras'), t('−8 de luz, devolvem 3'), '❦', 0x6ee87a], [t('Gelo'), t('−7, deixa uma poça que apaga'), '❄', 0x8fdcff], [t('Runa'), t('−6 de luz'), '✧', 0xa98bff], [t('Gás'), t('−8, explode e atordoa'), '✹', 0xc8ff3a]];
           rows.forEach(([name, what, icon, color], i) => {
             const y = PY + 230 + i * 72;
             const g = this.add.graphics(); root.add(g);
@@ -407,10 +410,10 @@ export class TutorialScene extends Phaser.Scene {
         },
       },
       {
-        title: 'As estrelas',
-        body: 'Cada nível dá até 3 estrelas. O «par» aparece no topo, ao lado dos teus passos.\nÉ sempre possível fazer as 3 estrelas: o par já conta com as chamas.',
+        title: t('As estrelas'),
+        body: t('Cada nível dá até 3 estrelas. O «par» aparece no topo, ao lado dos teus passos.\nÉ sempre possível fazer as 3 estrelas: o par já conta com as chamas.'),
         draw: (root) => {
-          const rows: [number, string][] = [[1, 'Chegar à saída'], [2, 'Apanhar todas as chamas 🔥'], [3, 'Chegar dentro do par']];
+          const rows: [number, string][] = [[1, t('Chegar à saída')], [2, t('Apanhar todas as chamas 🔥')], [3, t('Chegar dentro do par')]];
           rows.forEach(([n, label], r) => {
             const y = PY + 90 + r * 135;
             for (let i = 0; i < 3; i++) {
@@ -426,12 +429,12 @@ export class TutorialScene extends Phaser.Scene {
           hud.fillStyle(0x1e2025, 1); hud.fillRoundedRect(W / 2 - 250, PY + PH - 78, 500, 54, 16);
           hud.lineStyle(2, UI.blue, 0.6); hud.strokeRoundedRect(W / 2 - 250, PY + PH - 78, 500, 54, 16);
           root.add(this.add.text(W / 2 - 220, PY + PH - 51, '🔥 3/3', { fontFamily: FONT, fontSize: '26px', color: '#ff9ecb', fontStyle: 'bold' }).setOrigin(0, 0.5));
-          root.add(this.add.text(W / 2 + 220, PY + PH - 51, 'Passos 14  (par 16)', { fontFamily: FONT, fontSize: '26px', color: '#ffffff', fontStyle: 'bold' }).setOrigin(1, 0.5));
+          root.add(this.add.text(W / 2 + 220, PY + PH - 51, t('Passos 14  (par 16)'), { fontFamily: FONT, fontSize: '26px', color: '#ffffff', fontStyle: 'bold' }).setOrigin(1, 0.5));
         },
       },
       {
-        title: 'Os guardas',
-        body: 'Alguns níveis têm guardas ☠. Movem-se de 3 em 3 dos teus passos e farejam-te a 4 casas (a zona vermelha): aí perseguem-te.\nSe te apanharem, o nível recomeça. Aprende o ritmo deles.',
+        title: t('Os guardas'),
+        body: t('Alguns níveis têm guardas ☠. Movem-se de 3 em 3 dos teus passos e farejam-te a 4 casas (a zona vermelha): aí perseguem-te.\nSe te apanharem, o nível recomeça. Aprende o ritmo deles.'),
         draw: (root) => {
           const mp = this.map(root, ox, oy, CS, MAP_A);
           const sx = 5, sy = 3;
@@ -456,8 +459,8 @@ export class TutorialScene extends Phaser.Scene {
         },
       },
       {
-        title: 'Vagalume ✦',
-        body: 'Tens 3 vagalumes por nível. Cada um mostra o caminho à chama mais próxima (ou à saída) e ofusca os guardas a até 6 casas durante 8 passos.\nOs que sobrarem reacendem-te se a luz acabar.',
+        title: t('Vagalume ✦'),
+        body: t('Tens 3 vagalumes por nível. Cada um mostra o caminho à chama mais próxima (ou à saída) e ofusca os guardas a até 6 casas durante 8 passos.\nOs que sobrarem reacendem-te se a luz acabar.'),
         draw: (root) => {
           const mp = this.map(root, ox, oy, CS, MAP_A);
           this.portal(root, mp.cx(7), mp.cy(5), CS);
@@ -482,8 +485,8 @@ export class TutorialScene extends Phaser.Scene {
         },
       },
       {
-        title: 'Sebes que mudam',
-        body: 'Em alguns mundos há paredes vivas (as cor-de-rosa) que mudam de sítio a cada poucos passos. As bolinhas no topo contam quantos faltam.\nQuando mudam, a personagem pára: planeia a rota.',
+        title: t('Sebes que mudam'),
+        body: t('Em alguns mundos há paredes vivas (as cor-de-rosa) que mudam de sítio a cada poucos passos. As bolinhas no topo contam quantos faltam.\nQuando mudam, a personagem pára: planeia a rota.'),
         draw: (root) => {
           const dyn: Pt[] = [[4, 1], [6, 3]];
           const skip = new Set(dyn.map((p) => p[0] + ',' + p[1]));
@@ -515,8 +518,8 @@ export class TutorialScene extends Phaser.Scene {
         },
       },
       {
-        title: 'Gelo',
-        body: 'No Glaciar não se anda: desliza-se até à parede ou à neve (também as chamas se apanham pelo caminho).\nA Brasa, com 3 cargas, faz o próximo passo ter só uma casa e deixa uma poça onde travas.',
+        title: t('Gelo'),
+        body: t('No Glaciar não se anda: desliza-se até à parede ou à neve (também as chamas se apanham pelo caminho).\nA Brasa, com 3 cargas, faz o próximo passo ter só uma casa e deixa uma poça onde travas.'),
         draw: (root) => {
           const rows = ['#########', '#P.....S#', '#.#.###.#', '#.#.#...#', '#.#.#.#.#', '#...S.#E#', '#########'];
           const mp = this.map(root, ox, oy, CS, rows);
@@ -541,8 +544,8 @@ export class TutorialScene extends Phaser.Scene {
         },
       },
       {
-        title: 'Lava',
-        body: 'No Abismo a lava nasce onde começaste e avança sempre, ao ritmo dos teus passos.\nO chão racha antes de arder. Os becos junto ao início são os primeiros a desaparecer: escolhe bem a ordem das chamas.',
+        title: t('Lava'),
+        body: t('No Abismo a lava nasce onde começaste e avança sempre, ao ritmo dos teus passos.\nO chão racha antes de arder. Os becos junto ao início são os primeiros a desaparecer: escolhe bem a ordem das chamas.'),
         draw: (root) => {
           const mp = this.map(root, ox, oy, CS, MAP_A);
           this.portal(root, mp.cx(7), mp.cy(5), CS);
@@ -570,8 +573,8 @@ export class TutorialScene extends Phaser.Scene {
         },
       },
       {
-        title: 'Anéis',
-        body: 'A Mandala é feita de anéis. O botão Rodar gira o anel assinalado um quarto de volta (leva-te, se estiveres em cima dele) e conta como um passo.\nAlinha as portas e chega ao centro.',
+        title: t('Anéis'),
+        body: t('A Mandala é feita de anéis. O botão Rodar gira o anel assinalado um quarto de volta (leva-te, se estiveres em cima dele) e conta como um passo.\nAlinha as portas e chega ao centro.'),
         draw: (root) => {
           const cx = W / 2, cy = PY + PH / 2;
           /** moldura quadrada de lado 2r com uma porta em cima */
@@ -607,18 +610,18 @@ export class TutorialScene extends Phaser.Scene {
         },
       },
       {
-        title: 'Cada mundo, uma regra',
-        body: 'Na primeira vez em cada mundo aparece um cartão com a regra.\nO botão redondo, à direita do joystick, é a ação do mundo. O Vagalume também te diz quando a usar.',
-        draw: (root) => this.ruleList(root, [['◠', 'B-612: o planeta dá a volta', 0x2fe6d0], ['◎', 'Intergaláctico: buracos de verme', 0x9a6bff], ['≈', 'Viking: a maré enche', 0x3ac8ff], ['♫', 'Rockstar: rebenta ao ritmo', 0xff4fd8], ['⇄', 'Biblioteca: vira a página', 0xffb860], ['☁', 'Angélico: nuvens que caem', 0xdfe8ff], ['❄', 'Glaciar: gelo que escorrega', 0x9bd8ff], ['▲', 'Abismo: lava que avança', 0xff6a20], ['⟳', 'Mandala: anéis que rodam', 0xffd24a]]),
+        title: t('Cada mundo, uma regra'),
+        body: t('Na primeira vez em cada mundo aparece um cartão com a regra.\nO botão redondo, à direita do joystick, é a ação do mundo. O Vagalume também te diz quando a usar.'),
+        draw: (root) => this.ruleList(root, [['◠', t('B-612: o planeta dá a volta'), 0x2fe6d0], ['◎', t('Intergaláctico: buracos de verme'), 0x9a6bff], ['≈', t('Viking: a maré enche'), 0x3ac8ff], ['♫', t('Rockstar: rebenta ao ritmo'), 0xff4fd8], ['⇄', t('Biblioteca: vira a página'), 0xffb860], ['☁', t('Angélico: nuvens que caem'), 0xdfe8ff], ['❄', t('Glaciar: gelo que escorrega'), 0x9bd8ff], ['▲', t('Abismo: lava que avança'), 0xff6a20], ['⟳', t('Mandala: anéis que rodam'), 0xffd24a]]),
       },
       {
-        title: 'Mais oito regras',
-        body: 'Todas se aprendem num minuto.\nSe um caminho estiver trancado, empurra contra ele: o jogo diz-te o que falta.',
-        draw: (root) => this.ruleList(root, [['☀', 'Areias: espelhos guiam o sol', 0xffd45a], ['▼', 'Jardim: cogumelos mudam o tamanho', 0xff6a80], ['⏱', 'Relógio: o teu eco abre portões', 0x7aa8ff], ['☾', 'Élfica: a floresta sente a chama', 0x9f8cff], ['●', 'Tinta: pinta o caminho na água', 0x7ae8ff], ['⚡', 'Neon: troca blocos, atravessa paredes', 0xff2bd6], ['★', 'Estelar: liga as constelações', 0xfff0b8], ['♞', 'Animal: monta e abre caminho', 0x7be08f]]),
+        title: t('Mais oito regras'),
+        body: t('Todas se aprendem num minuto.\nSe um caminho estiver trancado, empurra contra ele: o jogo diz-te o que falta.'),
+        draw: (root) => this.ruleList(root, [['☀', t('Areias: espelhos guiam o sol'), 0xffd45a], ['▼', t('Jardim: cogumelos mudam o tamanho'), 0xff6a80], ['⏱', t('Relógio: o teu eco abre portões'), 0x7aa8ff], ['☾', t('Élfica: a floresta sente a chama'), 0x9f8cff], ['●', t('Tinta: pinta o caminho na água'), 0x7ae8ff], ['⚡', t('Neon: troca blocos, atravessa paredes'), 0xff2bd6], ['★', t('Estelar: liga as constelações'), 0xfff0b8], ['♞', t('Animal: monta e abre caminho'), 0x7be08f]]),
       },
       {
-        title: 'A câmara',
-        body: '1 dedo no mapa: roda e inclina o labirinto.\n2 dedos: arrasta e faz zoom.\nToca no centro do joystick (ou na bússola) para voltar à personagem. O botão ◎ mostra o labirinto todo.',
+        title: t('A câmara'),
+        body: t('1 dedo no mapa: roda e inclina o labirinto.\n2 dedos: arrasta e faz zoom.\nToca no centro do joystick (ou na bússola) para voltar à personagem. O botão ◎ mostra o labirinto todo.'),
         draw: (root) => {
           const c = this.add.container(W / 2, PY + PH / 2 - 10);
           root.add(c);
@@ -639,8 +642,8 @@ export class TutorialScene extends Phaser.Scene {
         },
       },
       {
-        title: 'Mundos e Galeria',
-        body: 'Cada mundo tem 7 níveis e um bónus, que só abre com 3 estrelas nos 7. Cada um traz personagens, guardas e regras próprias.\nO teu trilho pinta uma obra: vê-as na Galeria.',
+        title: t('Mundos e Galeria'),
+        body: t('Cada mundo tem 7 níveis e um bónus, que só abre com 3 estrelas nos 7. Cada um traz personagens, guardas e regras próprias.\nO teu trilho pinta uma capa de vinil: vê-as na Galeria.'),
         draw: (root) => {
           const fx = W / 2, fy = PY + 240, fw = 440, fh = 320;
           const fr = this.add.graphics(); root.add(fr);
@@ -678,8 +681,13 @@ export class TutorialScene extends Phaser.Scene {
         },
       },
       {
-        title: 'Dicas',
-        body: '• Usa ◎ para ver o mapa todo antes de arriscares.\n• A luz está a acabar? Vai à chama mais próxima.\n• Com guardas por perto, gasta um vagalume e passa.\n• Preso? «Reiniciar» não custa nada.',
+        title: t('Concerto, vinis e oficina'),
+        body: t('No nível 7 de cada mundo o guardião dá um concerto: guardas e muralhas de som seguem a bateria.\nNa Oficina desenhas labirintos teus e mandas-os por código.'),
+        draw: (root) => this.ruleList(root, [['♫', t('Nível 7: o Concerto do Guardião'), 0xff4fd8], ['★', t('No fim, a banda sobe ao palco'), 0xffd45a], ['●', t('Cada nível ganho dá um vinil'), 0x5b92ff], ['✎', t('Oficina: desenha e envia o teu'), 0x7be08f], ['⇄', t('Menu: PT ou EN'), 0x9a6bff]]),
+      },
+      {
+        title: t('Dicas'),
+        body: t('• Usa ◎ para ver o mapa todo antes de arriscares.\n• A luz está a acabar? Vai à chama mais próxima.\n• Com guardas por perto, gasta um vagalume e passa.\n• Preso? «Reiniciar» não custa nada.'),
         draw: (root) => {
           const cx = W / 2, cy = PY + PH / 2;
           const g = this.add.graphics({ x: cx, y: cy }); root.add(g);

@@ -4,6 +4,9 @@ import { button, gradText, label, roundBtn, Btn } from '../core/ui';
 import { Maze, DIRS, OPP, canPass, neighbor, pathTo, distFrom } from '../core/maze';
 import { mulberry32, shuffle } from '../core/rng';
 import { levelMaze } from '../art/thumb';
+import { Design, build, encode } from '../core/workshop';
+import { library } from '../core/mylevels';
+import { shareDesign } from '../ui/oficina';
 import { travel, solve, rotCell, setRot, ringTarget, hazardAt, hazardIn, cloudBit, BRASAS } from '../core/mech';
 import { RULES, isRule, startState, gateAt, indexOf, mountOf, smashed, progressOf, starCount, sealOpen, inkOf, painted, chargesOf, phaseOf, echoTimer, moonAt, sunAt, itemAt, ECHO_K, ECHO_W, INK_CAP } from '../core/rules';
 import { spawnGuards, guardDist, guardMove, collision, sunlit, ZAP_STUN } from '../core/guards';
@@ -13,7 +16,21 @@ import { sfx } from '../core/audio';
 import { music } from '../audio/player';
 import { save } from '../core/save';
 import { playDialogue } from './dialogue';
+import { openStage, Show } from './palco';
+import { Duel } from './duel';
+import { STUN_PER_BEAT } from '../core/concerto';
 import { stage } from '../three/Stage';
+import { t } from '../core/i18n';
+
+/** O mundo de um labirinto da Oficina: o cenário, os guardas e a banda de um mundo, com um único nível desenhado. */
+function customWorld(d: Design): WorldDef {
+  const base = getWorld(d.world);
+  const def: LevelDef = {
+    title: d.name, cols: d.cols, rows: d.rows, mask: d.shape, seed: (d.start * 7919 + d.exit * 31 + d.cols) >>> 0,
+    dyn: 0, shift: 8, loops: 0, fog: d.dark ? 3.6 : 0, guards: d.guards.length, concert: d.concert, intro: [],
+  };
+  return { ...base, levels: base.levels.map((l, i) => (i === d.theme ? def : l)) };
+}
 
 export class GameScene extends Phaser.Scene {
   private wd!: WorldDef;
@@ -21,6 +38,7 @@ export class GameScene extends Phaser.Scene {
   private def!: LevelDef;
   private m!: Maze;
   private skipIntro = false;
+  private custom?: Design;         // um labirinto da Oficina (não conta para o progresso)
 
   private idx = 0;
   private moves = 0;
@@ -45,6 +63,8 @@ export class GameScene extends Phaser.Scene {
   private flameStop = false;      // apanhou uma chama neste passo
   private gone = 0;               // nuvens já desfeitas (um bit por nuvem)
   private actionBtn?: Btn;
+  private duel?: Duel;            // Concerto do Guardião
+  private newDisc = false;        // este nível deu um vinil novo ou melhor
   private mechTxt?: Phaser.GameObjects.Text;
   private mechPips!: Phaser.GameObjects.Graphics;
   // Chama Viva
@@ -78,10 +98,11 @@ export class GameScene extends Phaser.Scene {
 
   constructor() { super('Game'); }
 
-  init(d: { world: string; level: number; skipIntro?: boolean }) {
-    this.wd = getWorld(d.world);
-    this.li = d.level;
-    this.def = this.wd.levels[d.level];
+  init(d: { world: string; level: number; skipIntro?: boolean; custom?: Design }) {
+    this.custom = d.custom;
+    if (d.custom) { this.wd = customWorld(d.custom); this.li = d.custom.theme; }
+    else { this.wd = getWorld(d.world); this.li = d.level; }
+    this.def = this.wd.levels[this.li];
     this.skipIntro = !!d.skipIntro;
     this.moves = 0; this.phase = 0; this.moving = false; this.done = false; this.blocked = true;
     this.run = false; this.lastDir = -1; this.queued = null; this.collected = 0; this.hints = HINTS; this.overview = false;
@@ -90,19 +111,20 @@ export class GameScene extends Phaser.Scene {
     this.blowBtn = undefined; this.blowRing = undefined; this.blowTip = undefined; this.lightShown = 1;
     this.pad.id = -1; this.pad.dir = -1; this.pad.kx = 0; this.pad.ky = 0; this.padArrows = [];
     this.w = this.shownW = 0; this.history = [];
+    this.duel = undefined;
   }
 
   create() {
     this.cameras.main.fadeIn(380, 5, 6, 11);
     const { def } = this;
-    const m = (this.m = levelMaze(def));
+    const m = (this.m = this.custom ? build(this.custom) : levelMaze(def));
     this.idx = m.start;
     this.light = this.lightMax = m.light ?? 99;
     this.trail = [m.start];
     this.rosas = new Set(m.rosas);
 
     // Espadas: nascem longe do início, nunca em cima de chamas ou da saída
-    this.guards = spawnGuards(m, def.guards ?? 0, def.seed);
+    this.guards = this.custom ? this.custom.guards.slice() : spawnGuards(m, def.guards ?? 0, def.seed);
     this.guardPrev = this.guards.map(() => -1);
     this.stun = this.guards.map(() => 0);
     stage.load(m, this.wd, def.seed, { intro: !this.skipIntro });
@@ -118,6 +140,15 @@ export class GameScene extends Phaser.Scene {
 
     if (m.haz) stage.setHazard(0);
     this.buildHud();
+    if (def.concert) {
+      this.duel = new Duel(this, this.wd, this.li, def, m, {
+        guardBeat: () => this.beatGuards(),
+        shiftHedges: () => { if (this.autoShift) { this.phase ^= 1; stage.setPhase(this.phase, true); } },
+        solo: () => { this.guards.forEach((_, i) => { this.stun[i] = GUARD_STUN; stage.setGuardStun(i, true); stage.zap(i); }); this.updateHud(); },
+        say: (msg, color) => this.say(msg, color),
+      });
+      this.events.once('shutdown', () => this.duel?.destroy());
+    }
     this.setupInput();
     this.updateHud();
     this.playTrack();
@@ -149,35 +180,36 @@ export class GameScene extends Phaser.Scene {
     music.play({ world: wd.id, level: li, title: def.title });
     if (same) announce();
     // o tema do nível seguinte fica pronto enquanto se joga este
-    const next = wd.levels[li + 1];
+    const next = this.custom ? undefined : wd.levels[li + 1];
     if (next) this.time.delayedCall(9000, () => music.ahead({ world: wd.id, level: li + 1, title: next.title }));
   }
 
   /** Na primeira vez de cada regra (a Chama Viva, o sopro do mundo, a mecânica), um cartão curto explica-a. */
   private introCards(done: () => void) {
-    const cards: [string, string, string][] = [['viva', 'CHAMA VIVA', 'A tua luz é a tua vida: cada passo gasta 1, e cada chama que apanhas reacende-te por inteiro.\n\nSe a luz acabar, um Vagalume que te sobre reacende-te. Sem nenhum, apagas-te.']];
+    const cards: [string, string, string][] = [['viva', t('CHAMA VIVA'), t('A tua luz é a tua vida: cada passo gasta 1, e cada chama que apanhas reacende-te por inteiro.\n\nSe a luz acabar, um Vagalume que te sobre reacende-te. Sem nenhum, apagas-te.')]];
+    if (this.duel) cards.unshift(['concerto', t('O CONCERTO'), t('Aqui manda a bateria: os guardas andam ao ritmo, mesmo que pares. As muralhas de som trocam a cada 2 compassos (piscam antes).\n\nPassos no tempo enchem os aplausos: cheios, o Uli faz o seu solo e todos se rendem.')]);
     const kind = this.m.barriers?.[0]?.kind;
-    if (kind) cards.push(['sopro_' + kind, ELEMENTS[kind].name, ELEMENTS[kind].text + '\n\nÉ um atalho: encosta-te e carrega em Soprar.']);
+    if (kind) cards.push(['sopro_' + kind, ELEMENTS[kind].name, ELEMENTS[kind].text + t('\n\nÉ um atalho: encosta-te e carrega em Soprar.')]);
     const mech = this.m.mech;
     if (mech) {
       const info = ({
-        ice: ['GELO', 'Aqui não se caminha: desliza-se até à parede ou até à neve. Os aros no chão mostram onde vais parar.\n\nO botão Brasa (3 cargas) faz o próximo passo ter só uma casa e derrete o chão numa poça onde podes travar.'],
-        lava: ['A LAVA', 'Ao fim de uns passos, a lava nasce onde começaste e avança sempre.\n\nO chão que vai arder racha primeiro. Escolhe bem a ordem das chamas: só andas tu, só anda ela.'],
-        rings: ['OS ANÉIS', 'O labirinto é feito de anéis. O botão Rodar gira o anel assinalado (leva-te se estiveres em cima dele) e conta como um passo.\n\nAlinha as portas e chega ao centro.'],
-        planet: ['PLANETA REDONDO', 'Os arcos de luz da mesma cor ligam os dois lados do mundo: sais por um e entras pelo outro.\n\nOs guardas também os usam.'],
-        holes: ['BURACOS DE VERME', 'Ao pisares um redemoinho, sais no redemoinho da mesma cor.\n\nSão atalhos: escondem o caminho mais curto até às chamas.'],
-        tide: ['A MARÉ', 'A cada 12 passos o mar enche durante 4. As poças azuis são zonas baixas: se lá estiveres quando a água subir, és levado.\n\nO botão Esperar deixa passar um passo.'],
-        beat: ['A BATIDA', 'As colunas rebentam à vez, por cores: rosa, azul e amarelo, dois passos cada. A que pisca é a seguinte.\n\nO botão Esperar deixa passar um passo.'],
-        page: ['VIRAR A PÁGINA', 'O botão Virar troca de página: umas passagens abrem-se e outras fecham-se. Conta como um passo.\n\nAs estantes fúcsia são as que se movem; a marca azul no chão mostra onde podem voltar.'],
-        clouds: ['NUVENS', 'Os tufos desfazem-se quando sais de cima deles, e fica um buraco.\n\nPensa no caminho de volta antes de ires às chamas.'],
-        sun: ['ESPELHOS DO SOL', 'Fica num espelho e carrega em Girar. Leva o raio ao selo da mesma cor para abrir a porta de pedra.\n\nOs guardas apanhados pelo raio adormecem.'],
-        size: ['COGUMELOS', 'Vermelho encolhe um tamanho, azul faz crescer. Pequeno passas nas fendas e os guardas não te farejam.\n\nGigante saltas as sebes baixas e derrubas os guardas.'],
-        echo: ['O TEU ECO', 'Pisa um botão: 6 passos depois o teu eco chega lá e abre o portão da mesma cor durante 4 passos.\n\nPor dentro o portão abre sempre. Esperar deixa passar um passo.'],
-        roots: ['A FLORESTA SENTE', 'As flores de lua só abrem com a chama fraca; as raízes de sol, com a chama forte. As marcas na barra de luz mostram os limites.\n\nEsperar gasta 1 de luz.'],
-        ink: ['TINTA', 'Os tinteiros enchem-te com 4 gotas. Cada casa de água que pisas gasta uma e fica pintada para sempre.\n\nOs guardas também passam pelo que pintares.'],
-        glitch: ['GLITCH', 'Os interruptores trocam os blocos ciano e magenta.\n\nBotão Glitch e depois uma direção: atravessas essa parede. As cargas não voltam.'],
-        stars: ['CONSTELAÇÕES', 'Toca nas estrelas pela ordem dos números. Constelação completa, nasce uma ponte de luz da mesma cor.\n\nPisar fora de ordem não estraga nada.'],
-        mounts: ['MONTARIAS', 'Pisa um animal para o montares. O elefante parte rochas, o macaco passa pelos ramos, a gazela corre até ao próximo cruzamento.\n\nTrocas pisando outro.'],
+        ice: [t('GELO'), t('Aqui não se caminha: desliza-se até à parede ou até à neve. Os aros no chão mostram onde vais parar.\n\nO botão Brasa (3 cargas) faz o próximo passo ter só uma casa e derrete o chão numa poça onde podes travar.')],
+        lava: [t('A LAVA'), t('Ao fim de uns passos, a lava nasce onde começaste e avança sempre.\n\nO chão que vai arder racha primeiro. Escolhe bem a ordem das chamas: só andas tu, só anda ela.')],
+        rings: [t('OS ANÉIS'), t('O labirinto é feito de anéis. O botão Rodar gira o anel assinalado (leva-te se estiveres em cima dele) e conta como um passo.\n\nAlinha as portas e chega ao centro.')],
+        planet: [t('PLANETA REDONDO'), t('Os arcos de luz da mesma cor ligam os dois lados do mundo: sais por um e entras pelo outro.\n\nOs guardas também os usam.')],
+        holes: [t('BURACOS DE VERME'), t('Ao pisares um redemoinho, sais no redemoinho da mesma cor.\n\nSão atalhos: escondem o caminho mais curto até às chamas.')],
+        tide: [t('A MARÉ'), t('A cada 12 passos o mar enche durante 4. As poças azuis são zonas baixas: se lá estiveres quando a água subir, és levado.\n\nO botão Esperar deixa passar um passo.')],
+        beat: [t('A BATIDA'), t('As colunas rebentam à vez, por cores: rosa, azul e amarelo, dois passos cada. A que pisca é a seguinte.\n\nO botão Esperar deixa passar um passo.')],
+        page: [t('VIRAR A PÁGINA'), t('O botão Virar troca de página: umas passagens abrem-se e outras fecham-se. Conta como um passo.\n\nAs estantes fúcsia são as que se movem; a marca azul no chão mostra onde podem voltar.')],
+        clouds: [t('NUVENS'), t('Os tufos desfazem-se quando sais de cima deles, e fica um buraco.\n\nPensa no caminho de volta antes de ires às chamas.')],
+        sun: [t('ESPELHOS DO SOL'), t('Fica num espelho e carrega em Girar. Leva o raio ao selo da mesma cor para abrir a porta de pedra.\n\nOs guardas apanhados pelo raio adormecem.')],
+        size: [t('COGUMELOS'), t('Vermelho encolhe um tamanho, azul faz crescer. Pequeno passas nas fendas e os guardas não te farejam.\n\nGigante saltas as sebes baixas e derrubas os guardas.')],
+        echo: [t('O TEU ECO'), t('Pisa um botão: 6 passos depois o teu eco chega lá e abre o portão da mesma cor durante 4 passos.\n\nPor dentro o portão abre sempre. Esperar deixa passar um passo.')],
+        roots: [t('A FLORESTA SENTE'), t('As flores de lua só abrem com a chama fraca; as raízes de sol, com a chama forte. As marcas na barra de luz mostram os limites.\n\nEsperar gasta 1 de luz.')],
+        ink: [t('TINTA'), t('Os tinteiros enchem-te com 4 gotas. Cada casa de água que pisas gasta uma e fica pintada para sempre.\n\nOs guardas também passam pelo que pintares.')],
+        glitch: [t('GLITCH'), t('Os interruptores trocam os blocos ciano e magenta.\n\nBotão Glitch e depois uma direção: atravessas essa parede. As cargas não voltam.')],
+        stars: [t('CONSTELAÇÕES'), t('Toca nas estrelas pela ordem dos números. Constelação completa, nasce uma ponte de luz da mesma cor.\n\nPisar fora de ordem não estraga nada.')],
+        mounts: [t('MONTARIAS'), t('Pisa um animal para o montares. O elefante parte rochas, o macaco passa pelos ramos, a gazela corre até ao próximo cruzamento.\n\nTrocas pisando outro.')],
       } as Record<string, string[]>)[mech];
       cards.push(['mech_' + mech, info[0], info[1]]);
     }
@@ -197,8 +229,9 @@ export class GameScene extends Phaser.Scene {
     g.fillGradientStyle(UI.g1, UI.g3, UI.g1, UI.g3, 1); g.fillRect(100, 466, W - 200, 5);
     const title = gradText(this, W / 2, 410, head, 56);
     const body = this.add.text(W / 2, 500, text, { fontFamily: FONT, fontSize: '30px', color: '#eceef3', align: 'center', wordWrap: { width: W - 200 }, lineSpacing: 8 }).setOrigin(0.5, 0);
+    body.setScale(Math.min(1, 355 / body.height)); // textos compridos encolhem em vez de passar por baixo do botão
     root.add([dim, g, title, body]);
-    root.add(button(this, W / 2, 928, 420, 100, 'Entendi', () => {
+    root.add(button(this, W / 2, 928, 420, 100, t('Entendi'), () => {
       try { localStorage.setItem(key, '1'); } catch { /* ok */ }
       root.destroy(); this.time.delayedCall(60, done);
     }, 'primary', 36));
@@ -216,11 +249,12 @@ export class GameScene extends Phaser.Scene {
     bot.fillRect(0, H - 420, W, 420);
 
     this.add.text(W / 2, 54, wd.name.toUpperCase(), { fontFamily: FONT, fontSize: '22px', color: toHex(lighten(wd.pal.accent, 0.35)), fontStyle: 'bold' }).setOrigin(0.5).setDepth(30).setStyle({ letterSpacing: 5 } as any);
-    this.add.text(W / 2, 96, `${def.bonus ? '★ Bónus' : 'Nível ' + (this.li + 1)} · ${def.title}`, { fontFamily: FONT, fontSize: '30px', color: '#fff', fontStyle: 'bold' }).setOrigin(0.5).setDepth(30);
+    const heading = this.add.text(W / 2, 96, this.custom ? `✎ ${def.title}` : `${def.bonus ? t('★ Bónus') : t('Nível {0}', this.li + 1)} · ${def.title}`, { fontFamily: FONT, fontSize: '30px', color: '#fff', fontStyle: 'bold' }).setOrigin(0.5).setDepth(30);
+    heading.setScale(Math.min(1, (W - 290) / heading.width));
     this.lightG = this.add.graphics().setDepth(30);
     this.lightTxt = this.add.text(W / 2, 135, '', { fontFamily: FONT, fontSize: '18px', color: '#ffffff', fontStyle: 'bold', stroke: '#05060b', strokeThickness: 4 }).setOrigin(0.5).setDepth(30);
 
-    button(this, 70, 70, 100, 70, '‹', () => this.scene.start('Levels', { world: wd.id }), 'ghost', 40).setDepth(31);
+    button(this, 70, 70, 100, 70, '‹', () => this.leave(), 'ghost', 40).setDepth(31);
     const snd = button(this, W - 80, 70, 120, 70, save.mute ? '♪ off' : '♪ on', () => {
       sfx.setMute(!save.mute); snd.txt.setText(save.mute ? '♪ off' : '♪ on');
     }, 'ghost', 26).setDepth(31);
@@ -229,12 +263,12 @@ export class GameScene extends Phaser.Scene {
     this.movesTxt = this.add.text(W - 50, 176, '', { fontFamily: FONT, fontSize: '25px', color: '#fff', fontStyle: 'bold' }).setOrigin(1, 0.5).setDepth(30);
     this.pips = this.add.graphics().setDepth(30);
     this.guardPips = this.add.graphics().setDepth(30);
-    if (this.autoShift) label(this, W / 2, 168, 'sebes mudam', 17, UI.textDim as string).setDepth(30);
+    if (this.autoShift && !def.concert) label(this, W / 2, 168, t('sebes mudam'), 17, UI.textDim as string).setDepth(30);
 
     // rodapé: três botões numa linha; o joystick fica por cima deles
-    this.hintBtn = button(this, 175, H - 70, 300, 88, 'Vagalume ✦' + HINTS, () => this.useHint(), 'primary', 28).setDepth(31);
+    this.hintBtn = button(this, 175, H - 70, 300, 88, t('Vagalume ✦{0}', HINTS), () => this.useHint(), 'primary', 28).setDepth(31);
     button(this, 385, H - 70, 100, 88, '◎', () => this.toggleView(), 'ghost', 38).setDepth(31);
-    button(this, 575, H - 70, 220, 88, 'Reiniciar', () => this.scene.restart({ world: wd.id, level: this.li, skipIntro: true }), 'ghost', 24).setDepth(31);
+    button(this, 575, H - 70, 220, 88, t('Reiniciar'), () => this.retry(), 'ghost', 24).setDepth(31);
     this.buildPad();
     this.buildMech();
     this.buildBlow();
@@ -273,9 +307,9 @@ export class GameScene extends Phaser.Scene {
     this.blowRing.lineStyle(6, E.hex, 0.95); this.blowRing.strokeCircle(0, 0, 72);
     this.tweens.add({ targets: this.blowRing, scale: 1.09, alpha: 0.5, duration: 520, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
     // no botão vê-se logo quanta luz custa
-    this.blowBtn = roundBtn(this, x, y, 64, `−${E.cost}`, 'Soprar', () => this.blow(), 40).setDepth(31).setVisible(false);
+    this.blowBtn = roundBtn(this, x, y, 64, `−${E.cost}`, t('Soprar'), () => this.blow(), 40).setDepth(31).setVisible(false);
     this.blowBtn.txt.setColor(E.color);
-    this.blowTip = this.add.text(W / 2, 268, E.tip, { fontFamily: FONT, fontSize: '22px', color: E.color, fontStyle: 'bold', stroke: '#05060b', strokeThickness: 5 }).setOrigin(0.5).setDepth(30).setVisible(false);
+    this.blowTip = this.add.text(W / 2, this.def.concert ? 346 : 268, E.tip, { fontFamily: FONT, fontSize: '22px', color: E.color, fontStyle: 'bold', stroke: '#05060b', strokeThickness: 5 }).setOrigin(0.5).setDepth(30).setVisible(false);
   }
 
   private refreshBlow() {
@@ -293,7 +327,7 @@ export class GameScene extends Phaser.Scene {
     const hit = barrierNear(this.m, this.idx, this.facing);
     if (!hit) return;
     const m = this.m, kind = m.barriers![hit.k].kind, E = ELEMENTS[kind];
-    if (this.light <= E.cost) { sfx.bump(); this.say('Pouca luz para soprar', '#ffb0a0'); return; }
+    if (this.light <= E.cost) { sfx.bump(); this.say(t('Pouca luz para soprar'), '#ffb0a0'); return; }
     this.moving = true; this.run = false; this.queued = null; this.facing = hit.side;
     const dx = DIRS[hit.side].dx, dz = DIRS[hit.side].dy;
     stage.player.dir = Math.atan2(dx, dz);
@@ -302,7 +336,7 @@ export class GameScene extends Phaser.Scene {
     this.time.delayedCall(300, () => {
       openBarrier(m, hit.k); stage.burnBarrier(hit.k, E.hex);
       this.light -= E.cost - E.back - 1;           // o passo desconta o que falta
-      if (E.back) this.say(`+${E.back} de luz: era lenha`, E.color);
+      if (E.back) this.say(t('+{0} de luz: era lenha', E.back), E.color);
       if (kind === 'gelo') { this.puddles.add(hit.other); stage.puddle(hit.other); }
       if (kind === 'gas') {
         const d = distFrom(m, this.idx, this.phase);
@@ -311,7 +345,7 @@ export class GameScene extends Phaser.Scene {
       } else if (this.guards.length) {
         this.lure = LURE_TICKS;
         const d = distFrom(m, this.idx, this.phase);
-        if (this.guards.some((g, i) => !this.stun[i] && d[g] >= 0 && d[g] <= LURE_R)) this.say('Os guardas viram o clarão!', '#ff9a8a');
+        if (this.guards.some((g, i) => !this.stun[i] && d[g] >= 0 && d[g] <= LURE_R)) this.say(t('Os guardas viram o clarão!'), '#ff9a8a');
       }
       this.flameStop = true;
       this.endTurn();
@@ -324,6 +358,7 @@ export class GameScene extends Phaser.Scene {
   private get autoShift() { return this.m.dyn.length > 0 && this.m.mech !== 'page' && this.m.mech !== 'glitch'; }
   private canGo(from: number, d: number) {
     const m = this.m;
+    if (this.duel?.blocks(from, neighbor(m, from, d))) return false;
     return isRule(m.mech) ? !!RULES[m.mech].step(m, from, d, this.ruleW) : canPass(m, from, d, this.phase);
   }
   /** Distâncias como os guardas as sentem. */
@@ -344,13 +379,13 @@ export class GameScene extends Phaser.Scene {
       if (mountOf(w) !== mountOf(was)) sfx.mount();
       if (m.gates!.some((g) => g.kind === 'rock' && smashed(w, g.id) && !smashed(was, g.id))) { sfx.smash(); stage.shake(0.75); navigator.vibrate?.([40, 20, 70]); }
     } else if (m.mech === 'sun') {
-      if (m.gates!.some((g) => sealOpen(w, g.id) && !sealOpen(was, g.id))) { sfx.seal(); stage.shake(0.55); this.say('O selo abriu a porta!', '#ffd45a'); navigator.vibrate?.([30, 30, 80]); }
+      if (m.gates!.some((g) => sealOpen(w, g.id) && !sealOpen(was, g.id))) { sfx.seal(); stage.shake(0.55); this.say(t('O selo abriu a porta!'), '#ffd45a'); navigator.vibrate?.([30, 30, 80]); }
     } else if (m.mech === 'stars') {
       for (const c of new Set(m.gates!.map((g) => g.id))) {
         const p = progressOf(w, c);
         if (p === progressOf(was, c)) continue;
         sfx.chime(p - 1);
-        if (p >= starCount(m, c)) { sfx.seal(); stage.shake(0.4); this.say('Nasceu uma ponte!', c ? '#7ad8ff' : '#ffd45a'); }
+        if (p >= starCount(m, c)) { sfx.seal(); stage.shake(0.4); this.say(t('Nasceu uma ponte!'), c ? '#7ad8ff' : '#ffd45a'); }
       }
     } else if (m.mech === 'ink') {
       if (m.water!.some((_, k) => painted(w, k) && !painted(was, k))) sfx.splash();
@@ -378,12 +413,12 @@ export class GameScene extends Phaser.Scene {
     if (!isRule(m.mech)) return null;
     const g = m.gates ? gateAt(m, this.idx, dir) : undefined;
     if (g) return ({
-      crack: ['Só pequeno cabes na fenda', '#ff8a90'], low: ['Só gigante saltas esta sebe', '#8ab8ff'], rock: ['O elefante parte isto', '#b9c8ff'], branch: ['O macaco passa aqui', '#ffb870'],
-      moon: [`Só com a luz em ${moonAt(m)} ou menos`, '#c3b4ff'], sunroot: [`Só com a luz em ${sunAt(m)} ou mais`, '#ffc86a'], clock: ['O eco tem de segurar o botão', '#a8ccff'], seal: ['Leva o sol ao selo desta cor', '#ffd45a'], bridge: ['Completa a constelação', '#cfeaff'],
+      crack: [t('Só pequeno cabes na fenda'), '#ff8a90'], low: [t('Só gigante saltas esta sebe'), '#8ab8ff'], rock: [t('O elefante parte isto'), '#b9c8ff'], branch: [t('O macaco passa aqui'), '#ffb870'],
+      moon: [t('Só com a luz em {0} ou menos', moonAt(m)), '#c3b4ff'], sunroot: [t('Só com a luz em {0} ou mais', sunAt(m)), '#ffc86a'], clock: [t('O eco tem de segurar o botão'), '#a8ccff'], seal: [t('Leva o sol ao selo desta cor'), '#ffd45a'], bridge: [t('Completa a constelação'), '#cfeaff'],
     } as Record<string, [string, string]>)[g.kind];
     if (m.mech === 'ink') {
       const n = neighbor(m, this.idx, dir), k = m.pass[this.idx] & DIRS[dir].b ? indexOf(m).water.get(n) : undefined;
-      if (k !== undefined) return ['Sem tinta! Vai a um tinteiro', '#9fe6ff'];
+      if (k !== undefined) return [t('Sem tinta! Vai a um tinteiro'), '#9fe6ff'];
     }
     return null;
   }
@@ -394,7 +429,7 @@ export class GameScene extends Phaser.Scene {
     const mech = this.m.mech;
     if (!mech) return;
     this.mechTxt = this.add.text(W / 2, 232, '', { fontFamily: FONT, fontSize: '22px', color: '#ffffff', fontStyle: 'bold', stroke: '#05060b', strokeThickness: 5 }).setOrigin(0.5).setDepth(30);
-    const ACT: Record<string, [string, string, number]> = { ice: ['🔥' + BRASAS, 'Brasa', 34], rings: ['⟳', 'Rodar', 50], page: ['⇄', 'Virar', 50], tide: ['⏳', 'Esperar', 40], beat: ['⏳', 'Esperar', 40], sun: ['↻', 'Girar', 52], echo: ['⏳', 'Esperar', 40], roots: ['⏳', 'Esperar', 40], glitch: ['⚡', 'Glitch', 36] };
+    const ACT: Record<string, [string, string, number]> = { ice: ['🔥' + BRASAS, t('Brasa'), 34], rings: ['⟳', t('Rodar'), 50], page: ['⇄', t('Virar'), 50], tide: ['⏳', t('Esperar'), 40], beat: ['⏳', t('Esperar'), 40], sun: ['↻', t('Girar'), 52], echo: ['⏳', t('Esperar'), 40], roots: ['⏳', t('Esperar'), 40], glitch: ['⚡', t('Glitch'), 36] };
     const act = ACT[mech];
     if (!act) return;
     this.actionBtn = roundBtn(this, W - 88, H - 345, 66, act[0], act[1], () => this.action(), act[2]).setDepth(31);
@@ -410,7 +445,7 @@ export class GameScene extends Phaser.Scene {
     if (mech === 'sun') {
       if (this.moving) return;
       const turn = RULES.sun.acts(this.m, this.idx, this.w)[0];
-      if (!turn) { sfx.bump(); this.say('Vai para cima de um espelho', '#ffd45a'); return; }
+      if (!turn) { sfx.bump(); this.say(t('Vai para cima de um espelho'), '#ffd45a'); return; }
       this.run = false; this.queued = null; this.flameStop = true;
       this.w = turn.w; sfx.mirror(); navigator.vibrate?.(20);
       this.applyRule();
@@ -418,7 +453,7 @@ export class GameScene extends Phaser.Scene {
       return;
     }
     if (mech === 'glitch') {
-      if (!chargesOf(this.w)) { sfx.bump(); this.say('Sem cargas de Glitch', '#ff9ae6'); return; }
+      if (!chargesOf(this.w)) { sfx.bump(); this.say(t('Sem cargas de Glitch'), '#ff9ae6'); return; }
       this.armed = !this.armed; sfx.hint(); if (this.armed) stage.glitch(0.35); this.updateHud(); return;
     }
     if (mech === 'page' || mech === 'tide' || mech === 'beat' || mech === 'echo' || mech === 'roots') {
@@ -535,13 +570,13 @@ export class GameScene extends Phaser.Scene {
   }
 
   private updateHud() {
-    this.lightTxt.setText(`LUZ ${Math.max(0, this.light)}`);
+    this.lightTxt.setText(t('LUZ {0}', Math.max(0, this.light)));
     stage.setLife(this.light / this.lightMax);
     this.refreshBlow();
     this.rosaTxt.setText(`🔥 ${this.collected}/${this.m.rosas.length}` + (this.guards.length ? `   ☠ ${this.guards.length}` : ''));
-    this.movesTxt.setText(`Passos ${this.moves}  (par ${this.m.par})`);
+    this.movesTxt.setText(t('Passos {0}  (par {1})', this.moves, this.m.par));
     this.pips.clear();
-    if (this.autoShift) {
+    if (this.autoShift && !this.duel) {
       const n = this.def.shift, done = this.moves % n;
       const gap = 22, x0 = W / 2 - ((n - 1) * gap) / 2;
       for (let i = 0; i < n; i++) {
@@ -550,15 +585,39 @@ export class GameScene extends Phaser.Scene {
       }
     }
     // ritmo dos guardas: quando só falta um ponto, o teu próximo passo faz os guardas mexerem-se
-    this.guardPips.clear();
-    if (this.guards.length) {
-      const gp = guardEvery(this.def), done = this.moves % gp, dazzled = this.stun.some((v) => v > 0);
-      stage.setGuardsArmed(done === gp - 1);
-      for (let i = 0; i < gp; i++) { this.guardPips.fillStyle(dazzled ? 0xffd45a : i < done ? 0xff3040 : UI.line, 1); this.guardPips.fillCircle(W - 50 - (gp - 1 - i) * 26, 206, 8); }
-    }
-    this.hintBtn.txt.setText(`Vagalume ✦${this.hints}`);
+    this.drawGuardPips();
+    this.hintBtn.txt.setText(t('Vagalume ✦{0}', this.hints));
     this.hintBtn.setAlpha(this.hints > 0 ? 1 : 0.45);
     this.updateMech();
+    this.mechTxt?.setScale(Math.min(1, (W - 24) / Math.max(1, this.mechTxt.width)));
+  }
+
+  /** Os pontos vermelhos: quanto falta para os guardas andarem (em passos teus; no Concerto, em tempos). */
+  private drawGuardPips() {
+    this.guardPips.clear();
+    if (!this.guards.length) return;
+    const gp = this.duel ? this.duel.every : guardEvery(this.def);
+    const done = this.duel ? this.duel.guardCount : this.moves % gp;
+    const dazzled = this.stun.some((v) => v > 0);
+    stage.setGuardsArmed(done === gp - 1 && (this.duel?.playing ?? true));
+    for (let i = 0; i < gp; i++) { this.guardPips.fillStyle(dazzled ? 0xffd45a : i < done ? 0xff3040 : UI.line, 1); this.guardPips.fillCircle(W - 50 - (gp - 1 - i) * 26, 206, 8); }
+  }
+
+  /** Concerto: um tempo em que os guardas andam; os ofuscados vão despertando. */
+  private beatGuards() {
+    if (this.done || this.blocked) return;
+    this.stun = this.stun.map((v, i) => { const n = Math.max(0, v - STUN_PER_BEAT); if (v > 0 && n === 0) stage.setGuardStun(i, false); return n; });
+    if (this.meet()) { this.caught(); return; }
+    this.tickGuards();
+    if (this.done) return;
+    if (this.m.mech === 'sun') this.sleepInBeams();
+    this.updateHud();
+  }
+
+  /** Areias: quem fica no raio de sol adormece. */
+  private sleepInBeams() {
+    const lit = sunlit(this.m, this.w);
+    this.guards.forEach((g, i) => { if (lit.has(g)) { if (!this.stun[i]) { stage.zap(i); stage.setGuardStun(i, true); sfx.chime(4); } this.stun[i] = Math.max(this.stun[i], ZAP_STUN); } });
   }
 
   private updateMech() {
@@ -575,57 +634,57 @@ export class GameScene extends Phaser.Scene {
       stage.setTargets(ends);
       this.actionBtn!.txt.setText('🔥' + this.brasas);
       this.actionBtn!.setAlpha(this.brasas > 0 ? 1 : 0.45);
-      this.mechTxt.setText(this.armed ? 'Brasa pronta: o próximo passo derrete o chão' : 'Os aros mostram onde vais parar').setColor(this.armed ? '#ffc457' : '#cfeaff');
+      this.mechTxt.setText(this.armed ? t('Brasa pronta: o próximo passo derrete o chão') : t('Os aros mostram onde vais parar')).setColor(this.armed ? '#ffc457' : '#cfeaff');
       if (this.armed) { g.lineStyle(6, 0xffc457, 0.95); g.strokeCircle(W - 88, H - 345, 84); }
     } else if (m.mech === 'rings') {
       stage.setRingTarget(ringTarget(m, this.idx));
       const inner = ringTarget(m, this.idx) === 2;
-      this.mechTxt.setText(m.rings!.n === 2 ? `Rodar gira o anel ${inner ? 'rosa (centro)' : 'dourado'}` : 'Rodar gira o anel dourado').setColor(inner ? '#ff9ae6' : '#ffe28a');
-    } else if (m.mech === 'planet') this.mechTxt.setText('Arcos da mesma cor ligam os dois lados').setColor('#8affee');
-    else if (m.mech === 'holes') this.mechTxt.setText('Redemoinhos da mesma cor: entras num, sais no outro').setColor('#c9a8ff');
-    else if (m.mech === 'page') this.mechTxt.setText(`📖 Página ${this.phase ? 'B' : 'A'}  ·  Virar troca as passagens`).setColor('#ffd9a0');
-    else if (m.mech === 'clouds') { const n = m.clouds!.length, left = n - m.clouds!.filter((_, i) => this.gone & (1 << i)).length; this.mechTxt.setText(`☁ Nuvens inteiras: ${left} de ${n}`).setColor('#dfe8ff'); }
+      this.mechTxt.setText(m.rings!.n === 2 && inner ? t('Rodar gira o anel rosa (centro)') : t('Rodar gira o anel dourado')).setColor(inner ? '#ff9ae6' : '#ffe28a');
+    } else if (m.mech === 'planet') this.mechTxt.setText(t('Arcos da mesma cor ligam os dois lados')).setColor('#8affee');
+    else if (m.mech === 'holes') this.mechTxt.setText(t('Redemoinhos da mesma cor: entras num, sais no outro')).setColor('#c9a8ff');
+    else if (m.mech === 'page') this.mechTxt.setText(t('📖 Página {0}  ·  Virar troca as passagens', this.phase ? 'B' : 'A')).setColor('#ffd9a0');
+    else if (m.mech === 'clouds') { const n = m.clouds!.length, left = n - m.clouds!.filter((_, i) => this.gone & (1 << i)).length; this.mechTxt.setText(t('☁ Nuvens inteiras: {0} de {1}', left, n)).setColor('#dfe8ff'); }
     else if (m.mech === 'tide') {
       const high = hazardIn(m, 1, this.moves) === 0;
       let n = 0; while (n < 13 && (hazardIn(m, 1, this.moves + n) === 0) === high) n++;
-      this.mechTxt.setText(high ? `🌊 Maré cheia: desce em ${n}` : `🌊 A maré enche em ${n} ${n === 1 ? 'passo' : 'passos'}`).setColor(high ? '#5ad8ff' : n <= 2 ? '#ffd45a' : '#cfeaff');
+      this.mechTxt.setText(high ? t('🌊 Maré cheia: desce em {0}', n) : (n === 1 ? t('🌊 A maré enche em {0} passo', n) : t('🌊 A maré enche em {0} passos', n))).setColor(high ? '#5ad8ff' : n <= 2 ? '#ffd45a' : '#cfeaff');
     } else if (m.mech === 'beat') {
-      const NAMES = ['rosa', 'azul', 'amarelo'], COL = ['#ff6ac8', '#5ab4ff', '#ffe04a'];
+      const NAMES = [t('rosa'), t('azul'), t('amarelo')], COL = ['#ff6ac8', '#5ab4ff', '#ffe04a'];
       const on = Math.floor(this.moves % 6 / 2), nxt = (on + 1) % 3, k = 2 - (this.moves % 2);
-      this.mechTxt.setText(`♫ Rebenta: ${NAMES[on]}  ·  em ${k}: ${NAMES[nxt]}`).setColor(COL[on]);
+      this.mechTxt.setText(t('♫ Rebenta: {0}  ·  em {1}: {2}', NAMES[on], k, NAMES[nxt])).setColor(COL[on]);
     } else if (m.mech === 'size') {
-      const [text, color] = [['Pequeno: passas fendas, não te farejam', '#ff9aa0'], ['Cogumelos: vermelho encolhe, azul estica', '#e6ecff'], ['Gigante: saltas sebes, derrubas guardas', '#8ab8ff']][this.w];
+      const [text, color] = [[t('Pequeno: passas fendas, não te farejam'), '#ff9aa0'], [t('Cogumelos: vermelho encolhe, azul estica'), '#e6ecff'], [t('Gigante: saltas sebes, derrubas guardas'), '#8ab8ff']][this.w];
       this.mechTxt.setText(text).setColor(color);
     } else if (m.mech === 'mounts') {
-      const [text, color] = [['A pé: sobe para um animal', '#e6ecff'], ['Elefante: parte as rochas', '#b9c8ff'], ['Macaco: passa pelos ramos', '#ffb870'], ['Gazela: corre até ao cruzamento', '#ffe27a']][mountOf(this.w)];
+      const [text, color] = [[t('A pé: sobe para um animal'), '#e6ecff'], [t('Elefante: parte as rochas'), '#b9c8ff'], [t('Macaco: passa pelos ramos'), '#ffb870'], [t('Gazela: corre até ao cruzamento'), '#ffe27a']][mountOf(this.w)];
       this.mechTxt.setText(text).setColor(color);
     } else if (m.mech === 'sun') {
       const open = m.gates!.filter((x) => sealOpen(this.w, x.id)).length, on = itemAt(m, this.idx)?.kind === 'mirror';
-      this.mechTxt.setText(`☀ Selos acesos ${open}/${m.gates!.length}${on ? '  ·  carrega em Girar' : ''}`).setColor(on ? '#ffe28a' : '#ffd9a0');
+      this.mechTxt.setText(t('☀ Selos acesos {0}/{1}', open, m.gates!.length) + (on ? t('  ·  carrega em Girar') : '')).setColor(on ? '#ffe28a' : '#ffd9a0');
       this.actionBtn!.setAlpha(on ? 1 : 0.4);
       if (on) { g.lineStyle(6, 0xffd45a, 0.95); g.strokeCircle(W - 88, H - 345, 84); }
     } else if (m.mech === 'echo') {
-      const NAMES = ['azul', 'fúcsia', 'dourado'], COL = ['#8ab4ff', '#ff8ae6', '#ffd47a'];
+      const NAMES = [t('azul'), t('fúcsia'), t('dourado')], COL = ['#8ab4ff', '#ff8ae6', '#ffd47a'];
       const busy = m.gates!.map((x) => ({ id: x.id, c: echoTimer(this.w, x.id) })).filter((x) => x.c > 0).sort((a, b) => a.c - b.c);
-      this.mechTxt.setText(busy.length ? busy.map((x) => (x.c > ECHO_W ? `${NAMES[x.id]}: abre em ${x.c - ECHO_W}` : `${NAMES[x.id]}: ABERTO ${x.c}`)).join('  ·  ') : '⏱ Pisa um botão para chamar o teu eco').setColor(busy.length ? COL[busy[0].id] : '#ffe6c0');
+      this.mechTxt.setText(busy.length ? busy.map((x) => (x.c > ECHO_W ? t('{0}: abre em {1}', NAMES[x.id], x.c - ECHO_W) : t('{0}: ABERTO {1}', NAMES[x.id], x.c))).join('  ·  ') : t('⏱ Pisa um botão para chamar o teu eco')).setColor(busy.length ? COL[busy[0].id] : '#ffe6c0');
     } else if (m.mech === 'roots') {
       const lo = this.light <= moonAt(m), hi = this.light >= sunAt(m);
-      this.mechTxt.setText(lo ? '☾ Chama fraca: as flores de lua abrem' : hi ? '☀ Chama forte: as raízes de sol abrem' : `☾ até ${moonAt(m)}  ·  ☀ desde ${sunAt(m)}`).setColor(lo ? '#c3b4ff' : hi ? '#ffc86a' : '#dfffe6');
+      this.mechTxt.setText(lo ? t('☾ Chama fraca: as flores de lua abrem') : hi ? t('☀ Chama forte: as raízes de sol abrem') : t('☾ até {0}  ·  ☀ desde {1}', moonAt(m), sunAt(m))).setColor(lo ? '#c3b4ff' : hi ? '#ffc86a' : '#dfffe6');
     } else if (m.mech === 'ink') {
       const n = inkOf(this.w);
-      this.mechTxt.setText(`Tinta ${'●'.repeat(n)}${'○'.repeat(INK_CAP - n)}${n ? '' : '  ·  enche num tinteiro'}`).setColor(n ? '#9fe6ff' : '#ffd45a');
+      this.mechTxt.setText(t('Tinta {0}', '●'.repeat(n) + '○'.repeat(INK_CAP - n)) + (n ? '' : t('  ·  enche num tinteiro'))).setColor(n ? '#9fe6ff' : '#ffd45a');
     } else if (m.mech === 'glitch') {
       const n = chargesOf(this.w);
       this.actionBtn!.txt.setText('⚡' + n); this.actionBtn!.setAlpha(n ? 1 : 0.45);
-      this.mechTxt.setText(this.armed ? 'Glitch pronto: vai contra uma parede' : `Blocos ${phaseOf(this.w) ? 'magenta' : 'ciano'} abertos  ·  ⚡${n}`).setColor(this.armed ? '#ff8ae6' : phaseOf(this.w) ? '#ff8ae6' : '#7ae8ff');
+      this.mechTxt.setText(this.armed ? t('Glitch pronto: vai contra uma parede') : t('Blocos {0} abertos  ·  ⚡{1}', phaseOf(this.w) ? t('magenta') : t('ciano'), n)).setColor(this.armed ? '#ff8ae6' : phaseOf(this.w) ? '#ff8ae6' : '#7ae8ff');
       if (this.armed) { g.lineStyle(6, 0xff4fd8, 0.95); g.strokeCircle(W - 88, H - 345, 84); }
     } else if (m.mech === 'stars') {
       const sets = [...new Set(m.gates!.map((x) => x.id))].sort();
-      this.mechTxt.setText(sets.map((c) => { const p = progressOf(this.w, c), n = starCount(m, c), name = c ? 'azul' : 'dourada'; return p >= n ? `★ ${name}: ponte feita` : `★ ${name}: próxima ${p + 1} de ${n}`; }).join('  ·  ')).setColor('#fff0b8');
+      this.mechTxt.setText(sets.map((c) => { const p = progressOf(this.w, c), n = starCount(m, c), name = c ? t('azul') : t('dourada'); return p >= n ? t('★ {0}: ponte feita', name) : t('★ {0}: próxima {1} de {2}', name, p + 1, n); }).join('  ·  ')).setColor('#fff0b8');
     } else if (m.mech === 'lava') {
       const L = m.lava!, wait = L.delay - this.moves;
       const left = L.at[this.idx] - this.moves;
-      this.mechTxt.setText(wait > 0 ? `🌋 A lava acorda em ${wait} ${wait === 1 ? 'passo' : 'passos'}` : left <= 4 ? `CORRE! O chão arde em ${Math.max(0, left)}` : `🌋 A lava avança de ${L.k} em ${L.k} passos`)
+      this.mechTxt.setText(wait > 0 ? (wait === 1 ? t('🌋 A lava acorda em {0} passo', wait) : t('🌋 A lava acorda em {0} passos', wait)) : left <= 4 ? t('CORRE! O chão arde em {0}', Math.max(0, left)) : t('🌋 A lava avança de {0} em {0} passos', L.k))
         .setColor(wait > 6 ? '#ffd0a0' : left <= 4 ? '#ff4a30' : '#ff9a40');
     }
   }
@@ -707,7 +766,7 @@ export class GameScene extends Phaser.Scene {
     // dica única, nas primeiras vezes
     let seen = false; try { seen = !!localStorage.getItem('uliduli_camhint'); } catch { /* ok */ }
     if (!seen) {
-      this.camHint = this.add.text(W / 2, 262, 'Arrasta o mapa para o virar  ·  toca no centro do joystick para centrar', { fontFamily: FONT, fontSize: '20px', color: '#cfe0ff', stroke: '#05060b', strokeThickness: 5, align: 'center', wordWrap: { width: W - 90 } }).setOrigin(0.5).setDepth(30).setAlpha(0);
+      this.camHint = this.add.text(W / 2, 262, t('Arrasta o mapa para o virar  ·  toca no centro do joystick para centrar'), { fontFamily: FONT, fontSize: '20px', color: '#cfe0ff', stroke: '#05060b', strokeThickness: 5, align: 'center', wordWrap: { width: W - 90 } }).setOrigin(0.5).setDepth(30).setAlpha(0);
       this.tweens.add({ targets: this.camHint, alpha: 0.95, duration: 500, delay: 1200, yoyo: true, hold: 4200, onComplete: () => this.camHint?.destroy() });
     }
   }
@@ -728,10 +787,11 @@ export class GameScene extends Phaser.Scene {
     if (this.recFlash > 0) { g.lineStyle(5, 0xffffff, this.recFlash * 0.8); g.strokeCircle(this.pad.cx, this.pad.cy, 46 + (1 - this.recFlash) * 70); this.recFlash = Math.max(0, this.recFlash - 0.06); }
   }
 
-  update() {
+  update(_time: number, delta: number) {
     if (this.padKnob) this.drawKnob();
     if (this.compass) this.drawCompass();
     if (this.lightG) this.drawLight();
+    if (this.duel && !this.blocked && !this.done) { this.duel.update(delta / 1000); this.drawGuardPips(); }
     if (this.blocked || this.done || this.moving) return;
     const k = this.keys;
     if (Phaser.Input.Keyboard.JustDown(k.E)) { this.blow(); return; }
@@ -764,11 +824,13 @@ export class GameScene extends Phaser.Scene {
     let path = rule ? ruled?.path ?? [] : travel(m, this.idx, dir, (i, d) => canPass(m, i, d, this.phase));
     const wet = path.length > 0 && path.some((c) => hazardAt(m, c, this.moves + 1));
     const lost = path.length > 0 && path.some((c) => { const b = cloudBit(m, c); return b >= 0 && (this.gone & (1 << b)) !== 0; });
-    if (wet) this.say(m.mech === 'tide' ? 'A água está lá!' : 'Fora de tempo!', '#ffb0a0');
-    if (!path.length || wet || lost) {
+    const loud = !!this.duel && path.some((c, i) => this.duel!.blocks(i ? path[i - 1] : this.idx, c));
+    if (wet) this.say(m.mech === 'tide' ? t('A água está lá!') : t('Fora de tempo!'), '#ffb0a0');
+    if (loud && this.time.now - this.whyAt > 1500) { this.whyAt = this.time.now; this.say(t('Muralha de som!'), '#ff86e8'); }
+    if (!path.length || wet || lost || loud) {
       this.refreshBlow();
-      if (!path.length && !this.bumpTip && barrierNear(m, this.idx, dir)?.side === dir) { this.bumpTip = true; this.say('Sopra para abrir!', '#ffe28a'); }
-      const why = path.length ? null : this.whyBlocked(dir);
+      if (!path.length && !this.bumpTip && barrierNear(m, this.idx, dir)?.side === dir) { this.bumpTip = true; this.say(t('Sopra para abrir!'), '#ffe28a'); }
+      const why = path.length || loud ? null : this.whyBlocked(dir);
       if (why && this.time.now - this.whyAt > 1500) { this.whyAt = this.time.now; this.say(why[0], why[1]); }
       sfx.bump(); this.run = false; navigator.vibrate?.(8);
       const a = { t: 0 };
@@ -779,6 +841,7 @@ export class GameScene extends Phaser.Scene {
     if (brasa) path = path.slice(0, 1);
     this.moving = true; this.lastDir = dir; this.flameStop = false;
     this.refreshBlow();
+    this.duel?.stepTaken();
     sfx.step();
     let arrive = false; // a regra mostra-se à chegada (cogumelos, montarias, estrelas) ou já (o que se parte, pinta ou atravessa)
     if (ruled && m.mech !== 'roots') {
@@ -849,8 +912,10 @@ export class GameScene extends Phaser.Scene {
 
   /** Aviso grande e curto a meio do ecrã. */
   private say(msg: string, color: string) {
-    const t = this.add.text(W / 2, 290, msg, { fontFamily: FONT_HEAD, fontSize: '40px', color, stroke: '#05060b', strokeThickness: 8, align: 'center' }).setOrigin(0.5).setDepth(40);
-    this.tweens.add({ targets: t, y: 270, alpha: 0, delay: 1300, duration: 600, onComplete: () => t.destroy() });
+    const t = this.add.text(W / 2, this.duel ? 370 : 290, msg, { fontFamily: FONT_HEAD, fontSize: '40px', color, stroke: '#05060b', strokeThickness: 8, align: 'center' }).setOrigin(0.5).setDepth(40);
+    const quick = /^\d$/.test(msg); // a contagem de entrada vai ao ritmo
+    t.setScale(Math.min(1, (W - 30) / t.width));
+    this.tweens.add({ targets: t, y: t.y - 20, alpha: 0, delay: quick ? 120 : 1300, duration: quick ? 220 : 600, onComplete: () => t.destroy() });
   }
 
   /** A personagem entra numa casa (num deslize há várias por passo). */
@@ -865,7 +930,7 @@ export class GameScene extends Phaser.Scene {
       sfx.collect(); stage.removeRose(ni); navigator.vibrate?.(18);
       this.relit = true; stage.relight();
     }
-    if (this.puddles.has(ni)) { this.soak += PUDDLE; this.say('A água apaga-te!', '#8fdcff'); sfx.bump(); }
+    if (this.puddles.has(ni)) { this.soak += PUDDLE; this.say(t('A água apaga-te!'), '#8fdcff'); sfx.bump(); }
     if (ni === m.exit) { this.moves++; this.moving = false; this.updateHud(); this.finish(); return; }
     if (this.meet()) { this.moves++; this.moving = false; this.caught(); }
   }
@@ -889,19 +954,16 @@ export class GameScene extends Phaser.Scene {
       this.w = RULES[m.mech].end(m, ni, this.w, this.relit)!; // relógios do eco
       if (m.mech === 'echo') { this.applyRule(); this.showEcho(); }
     }
-    if (this.autoShift && this.moves % this.def.shift === 0) {
+    if (this.autoShift && !this.duel && this.moves % this.def.shift === 0) {
       this.phase ^= 1; stage.setPhase(this.phase, true); stop = true;
       sfx.shift(); stage.shake(0.35); navigator.vibrate?.(26);
     }
-    if (this.guards.length && this.moves % guardEvery(this.def) === 0) { this.tickGuards(); if (this.done) return; }
-    if (this.stun.some((v) => v > 0)) {
+    if (this.guards.length && !this.duel && this.moves % guardEvery(this.def) === 0) { this.tickGuards(); if (this.done) return; }
+    if (!this.duel && this.stun.some((v) => v > 0)) {
       this.stun = this.stun.map((v, i) => { const n = Math.max(0, v - 1); if (v > 0 && n === 0) stage.setGuardStun(i, false); return n; });
       if (this.meet()) { this.caught(); return; }
     }
-    if (m.mech === 'sun' && this.guards.length) { // quem fica no raio adormece
-      const lit = sunlit(m, this.w);
-      this.guards.forEach((g, i) => { if (lit.has(g)) { if (!this.stun[i]) { stage.zap(i); stage.setGuardStun(i, true); sfx.chime(4); } this.stun[i] = Math.max(this.stun[i], ZAP_STUN); } });
-    }
+    if (m.mech === 'sun' && this.guards.length) this.sleepInBeams();
     if (m.haz) {
       stage.setHazard(this.moves);
       if (m.mech === 'tide' && this.moves % m.haz.period === m.haz.period - 4) { sfx.shift(); stage.shake(0.25); }
@@ -909,7 +971,7 @@ export class GameScene extends Phaser.Scene {
     }
     if (m.clouds && this.gone) {
       const st = { cell: this.idx, flames: [...this.rosas], t: this.moves, gone: this.gone };
-      if (!solve(m, st, { needAll: false })) this.say('O caminho desfez-se: reinicia', '#ff6a50');
+      if (!solve(m, st, { needAll: false })) this.say(t('O caminho desfez-se: reinicia'), '#ff6a50');
     }
     if (m.lava) {
       if (this.moves === m.lava.delay) { sfx.shift(); stage.shake(0.6); navigator.vibrate?.([40, 30, 80]); }
@@ -923,9 +985,9 @@ export class GameScene extends Phaser.Scene {
       this.light = 0;
       if (this.hints <= 0) { this.updateHud(); this.caught('dark'); return; }
       this.hints--; this.light = Math.ceil(this.lightMax * REVIVE); stop = true; this.warned = false;
-      stage.relight(); sfx.hint(); this.say('O Vagalume reacendeu-te!', '#ffe28a'); navigator.vibrate?.([30, 40, 30]);
+      stage.relight(); sfx.hint(); this.say(t('O Vagalume reacendeu-te!'), '#ffe28a'); navigator.vibrate?.([30, 40, 30]);
     } else if (this.light <= this.lightMax * LOW) {
-      if (!this.warned) { this.warned = true; stop = true; this.say('A tua chama está a morrer!', '#ffb040'); }
+      if (!this.warned) { this.warned = true; stop = true; this.say(t('A tua chama está a morrer!'), '#ffb040'); }
       if (this.light % 2 === 0) sfx.heartbeat();
     } else this.warned = false;
     this.applyRule(); // o cenário acompanha sempre (o que está debaixo dos pés, a luz, os relógios)
@@ -961,7 +1023,7 @@ export class GameScene extends Phaser.Scene {
     this.guards.forEach((g, i) => {
       if (this.stun[i] > 0) return;
       const pick = guardMove(m, g, this.guardPrev[i], this.guards.filter((_, j) => j !== i), dist, ctx, Math.random);
-      if (pick === null) return;
+      if (pick === null || this.duel?.blocks(g, pick)) return;
       this.guardPrev[i] = g;
       this.guards[i] = pick;
       stage.moveGuard(i, pick);
@@ -985,23 +1047,24 @@ export class GameScene extends Phaser.Scene {
     }
     const root = this.add.container(0, 0).setDepth(160);
     const dim = this.add.rectangle(W / 2, H / 2, W, H, dark ? 0x040308 : 0x200006, dark ? 0.7 : 0.62).setInteractive();
-    const title = gradText(this, W / 2, 470, { guard: 'APANHADO', lava: 'QUEIMADO', tide: 'LEVADO', beat: 'EXPLODIU', dark: 'APAGASTE-TE' }[by], dark ? 92 : 120);
+    const title = gradText(this, W / 2, 470, { guard: t('APANHADO'), lava: t('QUEIMADO'), tide: t('LEVADO'), beat: t('EXPLODIU'), dark: t('APAGASTE-TE') }[by], dark ? 92 : 120);
+    title.setScale(Math.min(1, (W - 40) / title.width));
     title.setFill({ guard: '#ff2a3d', lava: '#ff7a20', tide: '#3ac8ff', beat: '#ff4fd8', dark: '#ffb040' }[by]);
     const QUIPS = {
-      guard: ['Os Espadas não perdoam.', 'A Rainha manda cumprimentos.', 'Aprende o ritmo deles, rebelde.'],
-      lava: ['A lava não espera por ninguém.', 'Muda a ordem das chamas.', 'Os becos queimam primeiro.'],
-      tide: ['O mar não avisa duas vezes.', 'Conta os passos até à maré.'],
-      beat: ['Fora de tempo!', 'Ouve a cor que pisca.'],
-      dark: ['As chamas reacendem-te.', 'Escolhe melhor a ordem das chamas.', 'Guarda um Vagalume para o fim.'],
+      guard: [t('Os Espadas não perdoam.'), t('A Rainha manda cumprimentos.'), t('Aprende o ritmo deles, rebelde.')],
+      lava: [t('A lava não espera por ninguém.'), t('Muda a ordem das chamas.'), t('Os becos queimam primeiro.')],
+      tide: [t('O mar não avisa duas vezes.'), t('Conta os passos até à maré.')],
+      beat: [t('Fora de tempo!'), t('Ouve a cor que pisca.')],
+      dark: [t('As chamas reacendem-te.'), t('Escolhe melhor a ordem das chamas.'), t('Guarda um Vagalume para o fim.')],
     };
-    const quips = [...QUIPS[by], 'Quase. Tenta outra vez.'];
+    const quips = [...QUIPS[by], t('Quase. Tenta outra vez.')];
     const q = this.add.text(W / 2, 580, quips[Math.floor(Math.random() * quips.length)], { fontFamily: FONT, fontSize: '30px', color: '#ffd0d4' }).setOrigin(0.5);
     root.add([dim, title, q]);
-    root.add(button(this, W / 2, 740, 520, 110, 'Tentar outra vez', () => this.scene.restart({ world: this.wd.id, level: this.li, skipIntro: true }), 'primary', 38));
-    root.add(button(this, W / 2, 880, 520, 90, 'Níveis', () => this.scene.start('Levels', { world: this.wd.id }), 'ghost', 30));
+    root.add(button(this, W / 2, 740, 520, 110, t('Tentar outra vez'), () => this.retry(), 'primary', 38));
+    root.add(button(this, W / 2, 880, 520, 90, this.custom ? t('Oficina') : t('Níveis'), () => this.leave(), 'ghost', 30));
     root.setAlpha(0);
     this.tweens.add({ targets: root, alpha: 1, duration: 260, delay: dark ? 700 : 0 });   // deixa ver a chama apagar-se
-    this.tweens.add({ targets: title, scale: { from: 1.25, to: 1 }, duration: 320, delay: dark ? 700 : 0, ease: 'Back.Out' });
+    this.tweens.add({ targets: title, scale: { from: title.scale * 1.25, to: title.scale }, duration: 320, delay: dark ? 700 : 0, ease: 'Back.Out' });
   }
 
   private useHint() {
@@ -1031,17 +1094,17 @@ export class GameScene extends Phaser.Scene {
   private mechHint() {
     const st = { cell: this.idx, flames: [...this.rosas], t: this.moves, phase: this.phase, gone: this.gone, w: isRule(this.m.mech) ? this.ruleW : undefined };
     const sol = solve(this.m, st) ?? solve(this.m, st, { needAll: false });
-    if (!sol) { this.say('Já não há caminho: reinicia', '#ff6a50'); return; }
+    if (!sol) { this.say(t('Já não há caminho: reinicia'), '#ff6a50'); return; }
     const first = sol[0];
-    const SAY: Record<string, string> = { rot: 'Roda agora!', flip: 'Vira a página!', wait: 'Espera!', turn: 'Roda este espelho!' };
+    const SAY: Record<string, string> = { rot: t('Roda agora!'), flip: t('Vira a página!'), wait: t('Espera!'), turn: t('Roda este espelho!') };
     const flash = () => { if (this.actionBtn) this.tweens.add({ targets: this.actionBtn, scale: 1.3, duration: 220, yoyo: true, repeat: 3 }); };
     if (first.type !== 'move') { this.say(SAY[first.type], '#ffe28a'); flash(); return; }
-    if (first.glitch) { this.say(`Glitch ${['para cima', 'para a direita', 'para baixo', 'para a esquerda'][first.dir]}!`, '#ff8ae6'); stage.hint(first.path); flash(); return; }
+    if (first.glitch) { this.say(t('Glitch {0}!', [t('para cima'), t('para a direita'), t('para baixo'), t('para a esquerda')][first.dir]), '#ff8ae6'); stage.hint(first.path); flash(); return; }
     const cells: number[] = [];
     for (const a of sol) { if (a.type !== 'move' || a.glitch || cells.length >= 14) break; cells.push(...a.path); }
     stage.hint(cells.slice(0, 14));
     const next = sol.find((a) => a.type !== 'move' || a.glitch);
-    if (next && cells.length < 4) this.say({ rot: 'Depois, roda o anel', flip: 'Depois, vira a página', wait: 'Depois, espera', turn: 'Depois, roda o espelho', move: 'Depois, usa o Glitch' }[next.type], '#ffe28a');
+    if (next && cells.length < 4) this.say({ rot: t('Depois, roda o anel'), flip: t('Depois, vira a página'), wait: t('Depois, espera'), turn: t('Depois, roda o espelho'), move: t('Depois, usa o Glitch') }[next.type], '#ffe28a');
   }
 
   // ───────────────────────── Fim de nível ─────────────────────────
@@ -1056,13 +1119,42 @@ export class GameScene extends Phaser.Scene {
     let stars = 1;
     if (this.collected === m.rosas.length) stars++;
     if (this.moves <= m.par) stars++;
-    save.setLevel(this.wd.id, this.li, { stars, moves: this.moves, trail: this.trail, rev: this.def.rev });
+    if (this.custom) { this.newDisc = false; library.record(encode(this.custom), stars, this.moves); }
+    else {
+      const old = save.level(this.wd.id, this.li);
+      // um vinil novo (ou um disco melhor) avisa-se no cartão do resultado
+      this.newDisc = !old || stars > old.stars;
+      save.setLevel(this.wd.id, this.li, { stars, moves: this.moves, trail: this.trail, rev: this.def.rev });
+    }
 
-    const after = () => this.showResult(stars);
+    const after = () => (save.stageShow ? this.bandOnStage(stars) : this.showResult(stars));
     this.time.delayedCall(1400, () => (this.def.outro ? playDialogue(this, this.def.outro, after) : after()));
   }
 
-  private showResult(stars: number) {
+  /** A banda do mundo sobe ao palco e toca o refrão; um toque em «Continuar» (ou uns segundos) traz o resultado. */
+  private bandOnStage(stars: number, again = false) {
+    // o ecrã do nível sai de cena: o palco ocupa tudo
+    for (const c of this.children.list) (c as unknown as Phaser.GameObjects.Components.Visible).setVisible(false);
+    this.cameras.main.flash(420, 255, 214, 246);
+    const show = openStage(this, this.wd, this.li);
+    const bar = this.add.container(0, 0).setDepth(130);
+    let gone = false;
+    const done = () => {
+      if (gone) return;
+      gone = true; bar.destroy(); show.toTop(); this.showResult(stars, show);
+    };
+    const pref = button(this, W / 2, H - 62, 460, 64, this.stageLabel(), () => { save.stageShow = !save.stageShow; pref.txt.setText(this.stageLabel()); }, 'ghost', 22);
+    bar.add([button(this, W / 2, H - 160, 480, 96, t('Continuar'), done, 'primary', 36), pref]);
+    bar.setAlpha(0); this.tweens.add({ targets: bar, alpha: 1, duration: 300, delay: 500 });
+    if (!again) this.time.delayedCall(14000, done);
+  }
+
+  private retry() { this.scene.restart({ world: this.wd.id, level: this.li, skipIntro: true, custom: this.custom }); }
+  private leave() { if (this.custom) this.scene.start('Workshop'); else this.scene.start('Levels', { world: this.wd.id }); }
+
+  private stageLabel() { return save.stageShow ? t('Palco no fim: sim') : t('Palco no fim: não'); }
+
+  private showResult(stars: number, show?: Show) {
     const root = this.add.container(0, 0).setDepth(150);
     const cx = W / 2, cy = 880, cw = 620, ch = 440;
     const card = this.add.graphics();
@@ -1070,26 +1162,41 @@ export class GameScene extends Phaser.Scene {
     card.lineStyle(3, UI.line, 1); card.strokeRoundedRect(cx - cw / 2, cy - ch / 2, cw, ch, 36);
     card.fillGradientStyle(UI.g1, UI.g3, UI.g1, UI.g3, 1); card.fillRect(cx - cw / 2 + 40, cy - ch / 2 + 82, cw - 80, 5);
     root.add(card);
-    root.add(gradText(this, cx, cy - ch / 2 + 46, 'Nível concluído!', 44));
+    root.add(gradText(this, cx, cy - ch / 2 + 46, this.custom ? t('Saíste do labirinto!') : t('Nível concluído!'), 44));
 
     for (let i = 0; i < 3; i++) {
       const s = this.add.text(cx + (i - 1) * 110, cy - 100, '★', { fontFamily: FONT, fontSize: '96px', color: i < stars ? '#ffd45a' : '#3b3e48' }).setOrigin(0.5).setScale(0);
       root.add(s);
       this.tweens.add({ targets: s, scale: 1, duration: 380, delay: 300 + i * 260, ease: 'Back.Out', onStart: () => { if (i < stars) sfx.collect(); } });
     }
-    root.add(this.add.text(cx, cy - 10, `Passos ${this.moves} (par ${this.m.par})  ·  Chamas ${this.collected}/${this.m.rosas.length}`, { fontFamily: FONT, fontSize: '24px', color: UI.text }).setOrigin(0.5));
+    root.add(this.add.text(cx, cy - 34, t('Passos {0} (par {1})  ·  Chamas {2}/{3}', this.moves, this.m.par, this.collected, this.m.rosas.length), { fontFamily: FONT, fontSize: '24px', color: UI.text }).setOrigin(0.5));
 
+    if (this.custom) {
+      root.add(button(this, cx, cy + 76, 480, 84, t('Voltar à Oficina'), () => this.leave(), 'primary', 32));
+      root.add(button(this, cx - 192, cy + 170, 176, 72, t('Repetir'), () => this.retry(), 'ghost', 22));
+      root.add(button(this, cx, cy + 170, 176, 72, t('♫ Palco'), () => { root.destroy(); show?.root.destroy(); this.bandOnStage(stars, true); }, 'ghost', 22));
+      root.add(button(this, cx + 192, cy + 170, 176, 72, t('Enviar'), () => shareDesign(this, this.custom!), 'ghost', 22));
+      root.setAlpha(0);
+      this.tweens.add({ targets: root, alpha: 1, duration: 300 });
+      return;
+    }
     const nextIdx = this.li + 1, levels = this.wd.levels;
     const hasNext = nextIdx < levels.length && isUnlocked(this.wd, nextIdx, save);
     const bonusNow = hasNext && !!levels[nextIdx].bonus;
-    if (bonusNow) root.add(this.add.text(cx, cy + 14, '★ Nível bónus desbloqueado! ★', { fontFamily: FONT, fontSize: '26px', color: '#ffe28a', fontStyle: 'bold', stroke: '#05060b', strokeThickness: 5 }).setOrigin(0.5));
+    if (bonusNow) root.add(this.add.text(cx, cy - 2, t('★ Nível bónus desbloqueado! ★'), { fontFamily: FONT, fontSize: '26px', color: '#ffe28a', fontStyle: 'bold', stroke: '#05060b', strokeThickness: 5 }).setOrigin(0.5));
     const lastNormal = nextIdx === levels.length - 1 && !!levels[nextIdx].bonus && !hasNext;
-    if (lastNormal) root.add(this.add.text(cx, cy + 14, 'Bónus: precisas de todas as ★ do mundo', { fontFamily: FONT, fontSize: '22px', color: UI.textDim as string, stroke: '#05060b', strokeThickness: 4 }).setOrigin(0.5));
-    const label = hasNext ? (bonusNow ? 'Nível bónus' : 'Próximo nível') : this.def.bonus ? 'Voltar aos mundos' : 'Voltar aos níveis';
+    if (lastNormal) root.add(this.add.text(cx, cy - 2, t('Bónus: precisas de todas as ★ do mundo'), { fontFamily: FONT, fontSize: '22px', color: UI.textDim as string, stroke: '#05060b', strokeThickness: 4 }).setOrigin(0.5));
+    const label = hasNext ? (bonusNow ? t('Nível bónus') : t('Próximo nível')) : this.def.bonus ? t('Voltar aos mundos') : t('Voltar aos níveis');
     root.add(button(this, cx, cy + 76, 480, 84, label, () =>
       hasNext ? this.scene.start('Game', { world: this.wd.id, level: nextIdx }) : this.def.bonus ? this.scene.start('Worlds') : this.scene.start('Levels', { world: this.wd.id }), 'primary', 32));
-    root.add(button(this, cx - 125, cy + 170, 230, 72, 'Repetir', () => this.scene.restart({ world: this.wd.id, level: this.li, skipIntro: true }), 'ghost', 24));
-    root.add(button(this, cx + 125, cy + 170, 230, 72, 'Galeria', () => this.scene.start('Gallery'), 'ghost', 24));
+    root.add(button(this, cx - 192, cy + 170, 176, 72, t('Repetir'), () => this.retry(), 'ghost', 22));
+    root.add(button(this, cx, cy + 170, 176, 72, t('♫ Palco'), () => { root.destroy(); show?.root.destroy(); this.bandOnStage(stars, true); }, 'ghost', 22));
+    root.add(button(this, cx + 192, cy + 170, 176, 72, t('Vinil'), () => this.scene.start('Gallery', { world: this.wd.id, level: this.li }), 'ghost', 22));
+    if (this.newDisc) {
+      const gold = this.collected === this.m.rosas.length && this.moves <= this.m.par, s = gold ? t('OURO!') : t('NOVO!');
+      const tag = this.add.text(cx + 262, cy + 126, s, { fontFamily: FONT, fontSize: '19px', fontStyle: 'bold', color: gold ? '#2a1c00' : '#ffffff', backgroundColor: gold ? '#ffd45a' : '#e02bc0', padding: { x: 10, y: 5 } }).setOrigin(0.5).setAngle(9);
+      root.add(tag); this.tweens.add({ targets: tag, scale: 1.12, duration: 460, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+    }
     root.setAlpha(0);
     this.tweens.add({ targets: root, alpha: 1, duration: 300 });
   }

@@ -1,6 +1,7 @@
 import { MaskKind, MazeOpts, MechKind, Element } from '../core/maze';
 import { Pal, mkPal } from '../core/theme';
 import { CharKind } from '../art/characters';
+import { t } from '../core/i18n';
 
 export type Weather = 'none' | 'rain' | 'snow' | 'embers' | 'ash' | 'dust' | 'pages' | 'mist' | 'fireflies';
 
@@ -12,6 +13,13 @@ export const HINTS = 3;           // cargas do Vagalume por nível
 export const guardEvery = (d: { gp?: number }) => d.gp ?? 3;
 
 export interface Line { who: CharKind; text: string }
+
+/** O guardião de cada mundo: é quem canta quando a banda sobe ao palco. */
+export const GUARDIANS: Record<string, CharKind> = {
+  egipto: 'esfinge', b612: 'raposa', jardim: 'rainha', demoniaco: 'carcereiro', glaciar: 'geada', relogio: 'relojoeiro',
+  biblioteca: 'bibliotecario', elfico: 'dama', viking: 'jarl', mandala: 'mestra', tinta: 'polvo', neon: 'glitch',
+  galactico: 'comandante', estelar: 'cartografa', angelico: 'serafim', animal: 'leao', rockstar: 'lenda',
+};
 
 export interface LevelDef {
   title: string;
@@ -27,6 +35,7 @@ export interface LevelDef {
   gp?: number;     // os guardas mexem-se de gp em gp passos teus (por defeito 3)
   weather?: Weather; // clima deste nível (por cima do do mundo)
   bonus?: boolean; // nível bónus: só abre com todas as estrelas dos outros
+  concert?: boolean; // Concerto do Guardião: guardas e muralhas movem-se ao ritmo da bateria
   mech?: MechKind; // mecânica do mundo
   amount?: number; // quanto há da mecânica (passagens, pares, zonas, nuvens)
   rings?: number;  // anéis: quantos rodam (1 ou 2)
@@ -665,10 +674,11 @@ mechanics(angelico, 'As nuvens desfazem-se depois de as pisares. Pensa no caminh
   wave2('clouds', [3, 4, 5, 5, 6, 6, 7, 7], [0, 0, 0, 1, 1, 1, 2, 2]),
   { 1: [{ who: 'serafim', text: 'Pisa a nuvem uma vez. Ela não te segura duas.' }] });
 for (const w of [b612, galactico, viking, rockstar, biblioteca, angelico]) w.levels.forEach((l) => { if (l.mech === 'tide' || l.mech === 'beat' || l.mech === 'clouds' || l.mech === 'page') l.dyn = 0; });
+for (const w of [b612, galactico]) w.levels.forEach((l) => { l.rev = 3; }); // arcos e buracos passaram a sair iguais em todo o lado
 
 // sementes afinadas com o robô (tools/bot-mecanicas.ts): ganha-se e as 3 estrelas são alcançáveis mesmo com guardas
 const tuned: [WorldDef, Record<number, number>][] = [
-  [b612, { 2: 4139, 3: 8176, 4: 4141 }],
+  [b612, { 2: 4139, 3: 9185, 4: 4141, 5: 10196, 6: 9188 }],
   [galactico, { 2: 14050, 6: 28180, 7: 32217 }],
   [viking, { 3: 3731, 7: 2726 }],
   [rockstar, { 5: 1985, 6: 9049, 7: 4005 }],
@@ -706,7 +716,8 @@ mechanics(estelar, 'Liga as estrelas pela ordem certa: a constelação completa 
 mechanics(animal, 'Monta os animais: o elefante parte rochas, o macaco passa pelos ramos, a gazela corre até ao próximo cruzamento.',
   wave3('mounts', [1, 2, 2, 3, 3, 3, 4, 4], GUARDS3),
   { 1: [{ who: 'leao', text: 'No meu reino ninguém vai longe sozinho. Sobe. Eles não mordem. Quase.' }] });
-for (const w of [egipto, jardim, relogio, elfico, tinta, neon, estelar, animal]) w.levels.forEach((l) => { l.rev = 3; });
+// rev 4: o gerador passou a dar o mesmo nível em todos os aparelhos (os trilhos antigos deixam de se mostrar)
+for (const w of [egipto, jardim, relogio, elfico, tinta, neon, estelar, animal]) w.levels.forEach((l) => { l.rev = 4; });
 
 // ───────────────────────── Chama Viva ─────────────────────────
 // A luz é igual para todos (mais folgada nos primeiros níveis). O sopro tem um elemento por mundo; o Glaciar fica
@@ -723,18 +734,31 @@ for (const w of WORLDS) w.levels.forEach((l, i) => {
   if (e) { l.element = e; l.barriers = [2, 3, 3, 3, 3, 4, 4, 4][i] ?? 3; }
 });
 
+// O último nível de cada mundo (o 7.º; o 8.º é o bónus) é um duelo ao ritmo com o guardião.
+for (const w of WORLDS) if (w.levels[6]) w.levels[6].concert = true;
+
 // Candidatos escolhidos com tools/gerar-vaga3.ts (se mudar o gerador, as regras, os tamanhos ou as sementes, voltar a correr).
 const PICKS: [WorldDef, number[]][] = [
-  [egipto, [93, 56, 39, 65, 63, 55, 82, 94]],
-  [jardim, [94, 163, 118, 101, 73, 74, 79, 122]],
-  [relogio, [18, 76, 24, 34, 13, 51, 75, 51]],
-  [elfico, [6, 2, 51, 36, 14, 2, 10, 30]],
-  [tinta, [23, 14, 18, 18, 37, 25, 10, 33]],
-  [neon, [22, 65, 70, 38, 64, 325, 90, 140]],
-  [estelar, [36, 33, 49, 5, 66, 11, 2, 59]],
-  [animal, [31, 20, 6, 16, 31, 67, 92, 37]],
+  [egipto, [16, 5, 27, 33, 1, 31, 4, 6]],
+  [jardim, [27, 51, 11, 32, 40, 31, 21, 36]],
+  [relogio, [5, 1, 24, 16, 0, 27, 10, 15]],
+  [elfico, [0, 2, 9, 8, 14, 12, 6, 30]],
+  [tinta, [9, 10, 3, 0, 13, 3, 3, 11]],
+  [neon, [28, 15, 12, 21, 75, 38, 60, 51]],
+  [estelar, [4, 16, 13, 5, 39, 35, 26, 35]],
+  [animal, [0, 1, 17, 7, 27, 22, 14, 22]],
 ];
 for (const [w, picks] of PICKS) picks.forEach((k, i) => { w.levels[i].pick = k; });
+
+// Na língua de quem joga: nomes, regras, títulos e falas (o texto não entra na geração dos labirintos).
+const spoken = new Set<Line>();
+for (const w of WORLDS) {
+  w.name = t(w.name); w.tagline = t(w.tagline); w.rule = t(w.rule);
+  for (const l of w.levels) {
+    l.title = t(l.title);
+    for (const x of [...l.intro, ...(l.outro ?? [])]) if (!spoken.has(x)) { spoken.add(x); x.text = t(x.text); }
+  }
+}
 
 export const getWorld = (id: string) => WORLDS.find((w) => w.id === id)!;
 

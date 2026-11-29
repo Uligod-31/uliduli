@@ -1,6 +1,6 @@
 // Progresso local (offline-first). Mais tarde pode sincronizar com Supabase.
 export interface LevelSave { stars: number; moves: number; trail: number[]; rev?: number }
-interface SaveData { v: 1; worlds: Record<string, Record<number, LevelSave>>; mute: boolean }
+interface SaveData { v: 1; worlds: Record<string, Record<number, LevelSave>>; mute: boolean; noShow?: boolean }
 
 const KEY = 'uliduli.save.v1';
 let data: SaveData = { v: 1, worlds: {}, mute: false };
@@ -16,6 +16,9 @@ function persist() {
 export const save = {
   get mute() { return data.mute; },
   set mute(v: boolean) { data.mute = v; persist(); },
+  /** a banda sobe ao palco no fim de cada nível */
+  get stageShow() { return !data.noShow; },
+  set stageShow(v: boolean) { data.noShow = !v; persist(); },
   level(world: string, i: number): LevelSave | undefined { return data.worlds[world]?.[i]; },
   setLevel(world: string, i: number, s: LevelSave) {
     const w = (data.worlds[world] ??= {});

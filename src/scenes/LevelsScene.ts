@@ -8,6 +8,7 @@ import { drawPlate } from '../three/menuArt';
 import { music } from '../audio/player';
 import { BANDS } from '../audio/bands';
 import { openJukebox } from '../ui/jukebox';
+import { t } from '../core/i18n';
 
 export class LevelsScene extends Phaser.Scene {
   private worldId = 'b612';
@@ -54,15 +55,19 @@ export class LevelsScene extends Phaser.Scene {
       art.setPosition(x + 20, y + 18);
       if (!unlocked) art.setAlpha(0.22);
 
-      const title = this.add.text(x + cw / 2, y + 242, `${bonus ? '★ BÓNUS' : i + 1} · ${def.title}`, {
+      const title = this.add.text(x + cw / 2, y + 242, `${bonus ? t('★ BÓNUS') : def.concert ? '♫ ' + (i + 1) : i + 1} · ${def.title}`, {
         fontFamily: FONT, fontSize: '23px', fontStyle: 'bold', color: unlocked ? (bonus ? '#ffe28a' : '#fff') : UI.textDim, wordWrap: { width: cw - 30 }, align: 'center', stroke: '#05060b', strokeThickness: 5,
       }).setOrigin(0.5);
       const stars = '★'.repeat(s?.stars ?? 0) + '☆'.repeat(3 - (s?.stars ?? 0));
-      const msg = unlocked ? stars : bonus ? `abre com ★ ${earned}/${normal * 3}` : 'bloqueado';
+      const msg = unlocked ? stars : bonus ? t('abre com ★ {0}/{1}', earned, normal * 3) : t('bloqueado');
       const st = this.add.text(x + cw / 2, y + 292, msg, {
         fontFamily: FONT, fontSize: unlocked ? '40px' : '22px', color: unlocked ? '#ffd45a' : UI.textDim, stroke: '#05060b', strokeThickness: 6,
       }).setOrigin(0.5);
       list.add([card, art, title, st]);
+      if (def.concert) {
+        const tag = this.add.text(x + cw / 2, y + 30, t('CONCERTO DO GUARDIÃO'), { fontFamily: FONT, fontSize: '17px', fontStyle: 'bold', color: '#ffffff', backgroundColor: '#8a4bea', padding: { x: 10, y: 4 } }).setOrigin(0.5).setAlpha(unlocked ? 1 : 0.5);
+        list.add(tag);
+      }
 
       if (unlocked) {
         const z = this.add.rectangle(x + cw / 2, y + CH / 2, cw, CH, 0xffffff, 0.001).setInteractive();
