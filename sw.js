@@ -1,6 +1,6 @@
 // Service worker. A página vem sempre da rede, confirmada com o servidor (sem a cache de 10 minutos do navegador);
 // os ficheiros com nome único (assets/) ficam guardados; sem rede, joga-se com o que estiver guardado.
-const CACHE = 'uliduli-2.11.0';
+const CACHE = 'uliduli-2.12.0';
 self.addEventListener('install', () => { self.skipWaiting(); });
 self.addEventListener('activate', (e) => {
   e.waitUntil(
