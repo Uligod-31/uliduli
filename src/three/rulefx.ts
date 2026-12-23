@@ -7,7 +7,7 @@ import {
   progressOf, starCount, sealOpen, mirrorBit, traceBeam, SMALL, GIANT,
 } from '../core/rules';
 import { mulberry32 } from '../core/rng';
-import { glowSprite, hdr } from './common';
+import { glowSprite, hdr, own } from './common';
 import { makeAnimal, Animal, Beast, BEAST_COLOR } from './animals';
 
 type CellPos = (i: number, out?: THREE.Vector3) => THREE.Vector3;
@@ -31,7 +31,7 @@ const ringMesh = (a: number, b: number, color: number, k = 1.8, opacity = 0.85) 
 /** Letreiro com um número ou sinal, que se atualiza. */
 function label(color: string, size = 0.5) {
   const c = document.createElement('canvas'); c.width = c.height = 128;
-  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const tex = own(new THREE.CanvasTexture(c)); tex.colorSpace = THREE.SRGBColorSpace;
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, depthTest: false, toneMapped: false }));
   s.scale.setScalar(size); s.renderOrder = 7;
   let last = '';

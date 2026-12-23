@@ -34,7 +34,7 @@ const game = new Phaser.Game({
 (window as any).__update = check;
 
 // o jogo atualiza-se sozinho, mas nunca a meio de um nível nem com a Discoteca aberta
-initUpdates({ busy: () => game.scene.isActive('Game') || game.scene.isActive('Concert') || game.scene.isActive('Workshop') || !!document.querySelector('.folha') || !!document.getElementById('disco') });
+initUpdates({ busy: () => game.scene.isActive('Game') || game.scene.isActive('Concert') || game.scene.isActive('Workshop') || game.scene.isActive('Tutorial') || !!document.querySelector('.folha') || !!document.getElementById('disco') });
 
 // uma ligação com um labirinto (#m=ULI1-…) abre a Oficina com ele
 const arrived = () => {

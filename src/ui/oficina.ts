@@ -31,7 +31,8 @@ export function shareDesign(scene: Phaser.Scene, d: Design) {
   s.body.append(row(...buttons), el('p', '', t('Quem receber abre a ligação, ou entra na Oficina, toca em «Os meus» e cola o código.')));
 }
 
-export interface OficinaActions { play(d: Design): void; edit(d: Design): void }
+/** `from`: o código do labirinto da lista que se vai editar (ao guardar, é esse que se substitui). */
+export interface OficinaActions { play(d: Design): void; edit(d: Design, from: string): void }
 
 /** Um labirinto que chegou por código ou ligação. */
 export function received(scene: Phaser.Scene, d: Design, to: OficinaActions) {
@@ -40,7 +41,7 @@ export function received(scene: Phaser.Scene, d: Design, to: OficinaActions) {
   const name = el('strong', '', `«${d.name}»`);
   s.body.append(name, el('p', '', describe(d)));
   if (!ok.ok) s.body.append(el('p', 'warn', t('Este labirinto está incompleto: podes abri-lo para o acabar.')));
-  const buttons = [action(t('Agora não'), s.close), action(t('Guardar e editar'), () => { library.add(d); s.close(); to.edit(d); })];
+  const buttons = [action(t('Agora não'), s.close), action(t('Guardar e editar'), () => { const kept = library.add(d); s.close(); to.edit(d, kept ?? ''); })];
   if (ok.ok) buttons.push(action(t('Jogar'), () => { library.add(d); s.close(); to.play(d); }, 'go'));
   s.body.append(row(...buttons));
 }
@@ -63,7 +64,7 @@ export function myMazes(scene: Phaser.Scene, to: OficinaActions) {
     for (const { code, design: d } of all) {
       const li = el('li'), best = library.best(code);
       li.append(el('strong', '', d.name), el('span', '', `${describe(d)}${best ? t(' · o teu melhor: {0} em {1} passos', '★'.repeat(best.stars), best.moves) : ''}`));
-      const buttons = [action(t('Editar'), () => { s.close(); to.edit(d); })];
+      const buttons = [action(t('Editar'), () => { s.close(); to.edit(d, code); })];
       if (check(d).ok) buttons.unshift(action(t('Jogar'), () => { s.close(); to.play(d); }, 'go'));
       let sure = false;
       const del = action(t('Apagar'), () => { if (!sure) { sure = true; del.textContent = t('Apagar mesmo?'); return; } library.remove(code); paint(); }, 'danger');

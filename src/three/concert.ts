@@ -86,6 +86,10 @@ export class Concert {
   private colors: number[];
   private M = new THREE.Matrix4();
   private Q = new THREE.Quaternion();
+  private E = new THREE.Euler();
+  private P = new THREE.Vector3();
+  private S = new THREE.Vector3();
+  private beatN = 0;
 
   constructor(wd: WorldDef, readonly clock: BeatClock) {
     const accent = wd.pal.accent;
@@ -201,6 +205,7 @@ export class Concert {
     const t = this.t, C = this.clock, S = C.score;
     const beat = C.tick(dt);
     if (beat) {
+      this.beatN = beat.n;
       if (beat.n === 0) this.bar++;
       // muda de plano de dois em dois compassos
       if (beat.n === 0 && this.bar % 2 === 0) { this.shot = (this.shot + 1) % 5; this.cut = true; }
@@ -258,7 +263,7 @@ export class Concert {
       this.levels[i] += (want - this.levels[i]) * Math.min(1, dt * (want > this.levels[i] ? 26 : 6));
       const a = (x - 0.5) * 2.1, R = 6.4;
       this.Q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, -a * 0.55);
-      this.bars.setMatrixAt(i, this.M.compose(new THREE.Vector3(Math.sin(a) * R * 0.86, 0.1, -Math.cos(a * 0.7) * 5.2), this.Q, new THREE.Vector3(1, this.levels[i], 1)));
+      this.bars.setMatrixAt(i, this.M.compose(this.P.set(Math.sin(a) * R * 0.86, 0.1, -Math.cos(a * 0.7) * 5.2), this.Q, this.S.set(1, this.levels[i], 1)));
     }
     this.bars.instanceMatrix.needsUpdate = true;
 
@@ -268,7 +273,7 @@ export class Concert {
       s.pivot.rotation.z = Math.sin(t * (0.9 + s.i * 0.07) + s.i * 1.9) * 0.5;
       s.pivot.rotation.x = -0.25 + Math.sin(t * 0.7 + s.i) * 0.2;
       s.mat.color.set(col(s.i));
-      s.mat.opacity = 0.035 + 0.12 * ((s.i + (beat?.n ?? 0)) % 2 ? kick : snare);
+      s.mat.opacity = 0.035 + 0.12 * ((s.i + this.beatN) % 2 ? kick : snare);
     }
     this.lights.forEach((l, i) => { l.color.set(col(i * 2)); l.intensity = 7 + 22 * (i === 2 ? snare : kick); });
     this.floorRing.color.copy(hdr(col(1), 1 + 1.4 * kick));
@@ -289,8 +294,8 @@ export class Concert {
     for (const b of this.bits) {
       if (b.life > 0) {
         b.life -= dt; b.v.y -= 5.5 * dt; b.v.multiplyScalar(1 - dt * 0.8); b.p.addScaledVector(b.v, dt); b.r += dt * 7;
-        this.Q.setFromEuler(new THREE.Euler(b.r, b.r * 0.7, b.r * 0.3));
-        this.confetti.setMatrixAt(i, this.M.compose(b.p, this.Q, new THREE.Vector3(1, 1, 1).multiplyScalar(Math.min(1, b.life))));
+        this.Q.setFromEuler(this.E.set(b.r, b.r * 0.7, b.r * 0.3));
+        this.confetti.setMatrixAt(i, this.M.compose(b.p, this.Q, this.S.setScalar(Math.min(1, b.life))));
       } else this.confetti.setMatrixAt(i, this.M.makeScale(0, 0, 0));
       i++;
     }

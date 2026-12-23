@@ -26,6 +26,9 @@ export class BeatClock {
     const first = this.fresh; this.fresh = false;
     // quanto se andou (uma volta ao princípio conta para a frente; um salto grande é um reacerto, não conta tempos)
     const moved = (this.at - before + L) % L;
+    // o atraso do altifalante (Bluetooth) oscila e o relógio pode recuar uns milésimos: espera-se que volte a
+    // andar para a frente, senão a mesma batida contava duas vezes e as muralhas trocavam cedo demais
+    if (!first && L - moved < 0.5) { this.at = before; return undefined; }
     if (moved > 0.5 && !first) return undefined;
     let found: Beat | undefined;
     for (const b of this.score.beats) {

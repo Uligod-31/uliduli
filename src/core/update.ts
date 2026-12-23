@@ -57,7 +57,7 @@ export async function apply() {
   try {
     const reg = await navigator.serviceWorker?.getRegistration();
     await reg?.update();
-    if ('caches' in window) await Promise.all((await caches.keys()).map((k) => caches.delete(k)));
+    if ('caches' in window) await Promise.all((await caches.keys()).filter((k) => k !== `uliduli-${found}`).map((k) => caches.delete(k)));
   } catch { /* mesmo assim recarrega */ }
   // um endereço novo obriga o telemóvel a pedir a página outra vez
   window.setTimeout(() => location.replace(`${location.pathname}?v=${encodeURIComponent(found)}`), 600);

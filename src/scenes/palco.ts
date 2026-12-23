@@ -20,9 +20,12 @@ export interface Show {
   toTop(): void;
 }
 
+/** O nome do tema (num labirinto da Oficina o nível tem o nome do labirinto, mas a música é a da banda). */
+export const songTitle = (world: string, level: number) => getWorld(world).levels[level].title;
+
 /** Leva a banda do mundo ao palco, no refrão do tema do nível. */
 export function openStage(scene: Phaser.Scene, wd: WorldDef, level: number): Show {
-  const title = wd.levels[level].title;
+  const title = songTitle(wd.id, level);
   music.play({ world: wd.id, level, title });
   const clock = new BeatClock(wd.id, level, title);
   const from = chorusStart(clock.score);

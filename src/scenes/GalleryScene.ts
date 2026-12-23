@@ -37,6 +37,7 @@ export class GalleryScene extends Phaser.Scene {
     paintedBg(this, 0.55);
     this.open = undefined;
     this.records = [];
+    this.events.once('shutdown', () => this.forget(/^(sleeve_|disc_|sheen$)/));
     for (const wd of WORLDS) wd.levels.forEach((def, li) => {
       const s = save.level(wd.id, li);
       if (s) this.records.push({ wd, def, li, m: levelMaze(def), stars: s.stars, moves: s.moves, trail: s.rev === def.rev ? s.trail : undefined });
@@ -73,6 +74,9 @@ export class GalleryScene extends Phaser.Scene {
     this.fillVisible(6);
     this.events.once('shutdown', () => music.scratch(1));
   }
+
+  /** Capas e discos ocupam muita memória gráfica (com a coleção cheia, mais de 100 MB): saem com o ecrã. */
+  private forget(match: RegExp) { for (const k of this.textures.getTextureKeys()) if (match.test(k)) this.textures.remove(k); }
 
   private fillVisible(limit: number) {
     for (let k = 0; k < this.pending.length && limit > 0; k++) {
@@ -186,7 +190,7 @@ export class GalleryScene extends Phaser.Scene {
     if (!o) return;
     music.scratch(1); music.play(MENU);
     // um instante depois, para o mesmo toque não abrir a capa que está por baixo
-    this.time.delayedCall(40, () => { o.root.destroy(); this.open = undefined; });
+    this.time.delayedCall(40, () => { o.root.destroy(); this.open = undefined; this.forget(/^(sleeve_big_|disc_(?!s_))/); });
   }
 
   update(_t: number, delta: number) {

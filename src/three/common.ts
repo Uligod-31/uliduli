@@ -69,12 +69,16 @@ export function hdr(color: number, k = 2): THREE.Color {
   return new THREE.Color(color).multiplyScalar(k);
 }
 
+/** Marca uma textura feita só para um objeto: sai da memória com ele (as outras são partilhadas e ficam). */
+export const own = <T extends THREE.Texture>(t: T): T => { t.userData.own = true; return t; };
+
 export function disposeTree(o: THREE.Object3D) {
   o.traverse((n: any) => {
+    if (n.isInstancedMesh) n.dispose(); // as matrizes e as cores de cada cópia também ocupam a placa gráfica
     if (n.geometry) n.geometry.dispose();
     if (n.material) {
       const ms = Array.isArray(n.material) ? n.material : [n.material];
-      for (const m of ms) m.dispose();
+      for (const m of ms) { for (const x of [m.map, m.normalMap]) if (x?.userData.own) x.dispose(); m.dispose(); }
     }
   });
 }
@@ -95,7 +99,7 @@ export function makeClockTexture(): THREE.CanvasTexture {
   g.lineWidth = 16; g.beginPath(); g.moveTo(S / 2, S / 2); g.lineTo(S / 2 + 90, S / 2 - 70); g.stroke();
   g.lineWidth = 10; g.beginPath(); g.moveTo(S / 2, S / 2); g.lineTo(S / 2 - 40, S / 2 - 140); g.stroke();
   g.fillStyle = '#2a1a08'; g.beginPath(); g.arc(S / 2, S / 2, 16, 0, 6.283); g.fill();
-  const t = new THREE.CanvasTexture(c);
+  const t = own(new THREE.CanvasTexture(c));
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }

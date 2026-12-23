@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { glowSprite, hdr, vnoise } from './common';
+import { glowSprite, hdr, vnoise, own } from './common';
 
 /** Ruído de valor 2D periódico (a textura repete sem costuras); f = nº de células por textura. */
 function pn(x: number, y: number, f: number, o = 0): number {
@@ -27,7 +27,7 @@ function surfaceTex(size: number, seed: number, base: [number, number, number], 
     ni.data[i] = (-dx / l * 0.5 + 0.5) * 255; ni.data[i + 1] = (dy / l * 0.5 + 0.5) * 255; ni.data[i + 2] = (1 / l * 0.5 + 0.5) * 255; ni.data[i + 3] = 255;
   }
   cc.putImageData(ci, 0, 0); nc.putImageData(ni, 0, 0);
-  const mk = (c: HTMLCanvasElement, srgb: boolean) => { const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 16; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
+  const mk = (c: HTMLCanvasElement, srgb: boolean) => { const t = own(new THREE.CanvasTexture(c)); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 16; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
   return { map: mk(col, true), normal: mk(nor, false) };
 }
 

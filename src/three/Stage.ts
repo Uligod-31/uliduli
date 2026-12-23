@@ -225,7 +225,8 @@ export class Stage {
     const pm = new THREE.PMREMGenerator(this.renderer);
     const envScene = new THREE.Scene();
     envScene.add(this.scenery.sky.clone());
-    this.scene.environment = pm.fromScene(envScene, 0.04).texture;
+    this.envRT = pm.fromScene(envScene, 0.04);
+    this.scene.environment = this.envRT.texture;
     this.scene.environmentIntensity = 0.9;
     pm.dispose();
 
@@ -344,6 +345,7 @@ export class Stage {
     for (let i = 0; i < 5; i++) { const mat = ch[i].material as THREE.MeshBasicMaterial; mat.color.copy(hdr(cols[i], ks[i])); }
   }
 
+  private envRT?: THREE.WebGLRenderTarget;
   private clear() {
     this.dropOrbit();
     this.dropConcert();
@@ -361,7 +363,8 @@ export class Stage {
     this.setMount(undefined); this.setEcho(undefined);
     if (this.island) { this.scene.remove(this.island.group); this.island.dispose(); this.island = undefined; }
     if (this.scenery) { this.scene.remove(this.scenery.group); this.scenery.dispose(); this.scenery = undefined; }
-    if (this.scene.environment) { this.scene.environment.dispose(); this.scene.environment = null; }
+    // liberta-se o alvo inteiro: só com `texture.dispose()` ficavam 6 MB presos na placa gráfica por cada nível aberto
+    this.envRT?.dispose(); this.envRT = undefined; this.scene.environment = null;
   }
 
   // ───────────────────────── API do jogo ─────────────────────────

@@ -81,12 +81,12 @@ export class WorkshopScene extends Phaser.Scene {
       z.on('pointerup', () => { sfx.unlock(); sfx.ui(); this.tool = tool; this.refresh(); });
     });
 
-    button(this, 130, 1112, 216, 76, t('Sortear'), () => { randomize(this.d, 1 + ((Math.random() * 1e9) | 0)); this.changed(); sfx.shift(); }, 'ghost', 24);
+    button(this, 130, 1112, 216, 76, t('Sortear'), () => { randomize(this.d, 1 + ((Math.random() * 1e9) | 0)); library.origin = ''; this.changed(); sfx.shift(); }, 'ghost', 24);
     button(this, W / 2, 1112, 216, 76, t('Tapar tudo'), () => { this.d.pass.fill(0); this.tool = 'dig'; this.changed(); sfx.shift(); }, 'ghost', 24);
     button(this, 590, 1112, 216, 76, t('Os meus'), () => myMazes(this, this.actions()), 'ghost', 24);
-    button(this, 130, 1208, 216, 84, t('Guardar'), () => { const done = library.add(this.d); this.flash(done ? t('Guardado em «Os meus» ✓') : t('Sem espaço para guardar'), done ? '#4cd08a' : '#ff8a8a'); }, 'ghost', 26);
+    button(this, 130, 1208, 216, 84, t('Guardar'), () => { const done = this.keep(); this.flash(done ? t('Guardado em «Os meus» ✓') : t('Sem espaço para guardar'), done ? '#4cd08a' : '#ff8a8a'); }, 'ghost', 26);
     button(this, W / 2, 1208, 216, 84, t('Jogar'), () => { if (this.ready()) this.play(this.d); }, 'primary', 32);
-    button(this, 590, 1208, 216, 84, t('Enviar'), () => { if (this.ready()) { library.add(this.d); shareDesign(this, this.d); } }, 'ghost', 26);
+    button(this, 590, 1208, 216, 84, t('Enviar'), () => { if (this.ready()) { this.keep(); shareDesign(this, this.d); } }, 'ghost', 26);
 
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => this.touch(p, true));
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => { if (p.isDown) this.touch(p, false); });
@@ -103,7 +103,7 @@ export class WorkshopScene extends Phaser.Scene {
   private actions() {
     return {
       play: (d: Design) => this.play(d),
-      edit: (d: Design) => { this.d = structuredClone(d); this.changed(); },
+      edit: (d: Design, from: string) => { this.d = structuredClone(d); library.origin = from; this.changed(); },
     };
   }
 
@@ -111,6 +111,14 @@ export class WorkshopScene extends Phaser.Scene {
     library.keepDraft(this.d);
     this.cameras.main.fadeOut(220, 5, 6, 11);
     this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('Game', { custom: structuredClone(d) }));
+  }
+
+  /** Guarda o labirinto aberto; se já vinha da lista, atualiza esse. */
+  private keep(): boolean {
+    const code = library.add(this.d, library.origin);
+    if (code) library.origin = code;
+    this.changed(); // o nome pode ter ganho um número
+    return !!code;
   }
 
   private ready(): boolean {

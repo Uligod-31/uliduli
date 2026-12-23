@@ -16,7 +16,7 @@ import { sfx } from '../core/audio';
 import { music } from '../audio/player';
 import { save } from '../core/save';
 import { playDialogue } from './dialogue';
-import { openStage, Show } from './palco';
+import { openStage, songTitle, Show } from './palco';
 import { Duel } from './duel';
 import { STUN_PER_BEAT } from '../core/concerto';
 import { stage } from '../three/Stage';
@@ -64,6 +64,7 @@ export class GameScene extends Phaser.Scene {
   private gone = 0;               // nuvens já desfeitas (um bit por nuvem)
   private actionBtn?: Btn;
   private duel?: Duel;            // Concerto do Guardião
+  private beatDue = false;        // os guardas andam assim que o passo a meio acabar
   private newDisc = false;        // este nível deu um vinil novo ou melhor
   private mechTxt?: Phaser.GameObjects.Text;
   private mechPips!: Phaser.GameObjects.Graphics;
@@ -111,7 +112,7 @@ export class GameScene extends Phaser.Scene {
     this.blowBtn = undefined; this.blowRing = undefined; this.blowTip = undefined; this.lightShown = 1;
     this.pad.id = -1; this.pad.dir = -1; this.pad.kx = 0; this.pad.ky = 0; this.padArrows = [];
     this.w = this.shownW = 0; this.history = [];
-    this.duel = undefined;
+    this.duel = undefined; this.beatDue = false;
   }
 
   create() {
@@ -160,7 +161,7 @@ export class GameScene extends Phaser.Scene {
 
   /** O tema deste nível; quando começa a ouvir-se, um letreiro diz quem está a tocar. */
   private playTrack() {
-    const { wd, def, li } = this;
+    const { wd, li } = this;
     let shown = false, tag: Phaser.GameObjects.Container | undefined;
     const announce = () => {
       const n = music.now;
@@ -177,7 +178,7 @@ export class GameScene extends Phaser.Scene {
     };
     this.events.once('shutdown', music.onNow(announce));
     const same = music.now?.world === wd.id && music.now.level === li;
-    music.play({ world: wd.id, level: li, title: def.title });
+    music.play({ world: wd.id, level: li, title: songTitle(wd.id, li) });
     if (same) announce();
     // o tema do nível seguinte fica pronto enquanto se joga este
     const next = this.custom ? undefined : wd.levels[li + 1];
@@ -606,6 +607,8 @@ export class GameScene extends Phaser.Scene {
   /** Concerto: um tempo em que os guardas andam; os ofuscados vão despertando. */
   private beatGuards() {
     if (this.done || this.blocked) return;
+    // a meio de um passo, de um sopro ou de um anel a rodar ninguém está ainda na casa certa: espera-se pelo fim
+    if (this.moving) { this.beatDue = true; return; }
     this.stun = this.stun.map((v, i) => { const n = Math.max(0, v - STUN_PER_BEAT); if (v > 0 && n === 0) stage.setGuardStun(i, false); return n; });
     if (this.meet()) { this.caught(); return; }
     this.tickGuards();
@@ -959,6 +962,7 @@ export class GameScene extends Phaser.Scene {
       sfx.shift(); stage.shake(0.35); navigator.vibrate?.(26);
     }
     if (this.guards.length && !this.duel && this.moves % guardEvery(this.def) === 0) { this.tickGuards(); if (this.done) return; }
+    if (this.beatDue) { this.beatDue = false; this.beatGuards(); if (this.done) return; }
     if (!this.duel && this.stun.some((v) => v > 0)) {
       this.stun = this.stun.map((v, i) => { const n = Math.max(0, v - 1); if (v > 0 && n === 0) stage.setGuardStun(i, false); return n; });
       if (this.meet()) { this.caught(); return; }

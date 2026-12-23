@@ -146,12 +146,22 @@ export function encode(d: Design): string {
   return PREFIX + btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
-/** Lê um código (ou uma ligação que o traga). Devolve null se não servir. */
+/**
+ * Lê um código, uma ligação que o traga ou a mensagem inteira onde vieram os dois. Devolve null se não servir.
+ * Primeiro procura-se no texto tal como veio; só depois sem espaços, para um código partido em várias linhas.
+ */
 export function decode(text: string): Design | null {
+  const raw = String(text).slice(0, 5000);
+  for (const s of [raw, raw.replace(/\s+/g, '')]) for (const [, code] of s.matchAll(/ULI1-([A-Za-z0-9_-]{12,400})/g)) {
+    const d = decodeOne(code);
+    if (d) return d;
+  }
+  return null;
+}
+
+function decodeOne(code: string): Design | null {
   try {
-    const found = /ULI1-([A-Za-z0-9_-]{12,400})/.exec(String(text).replace(/\s+/g, ''));
-    if (!found) return null;
-    const b64 = found[1].replace(/-/g, '+').replace(/_/g, '/');
+    const b64 = code.replace(/-/g, '+').replace(/_/g, '/');
     const raw = atob(b64 + '==='.slice((b64.length + 3) % 4));
     const bytes = Uint8Array.from(raw, (c) => c.charCodeAt(0));
     const n = bytes.length - 2;
