@@ -9,7 +9,10 @@
   <meta name="description" content="ÜLidÜLi — percorre labirintos-arte, conhece personagens e descobre a saída de cada mundo." />
   <meta property="og:title" content="ÜLidÜLi" />
   <meta property="og:description" content="Labirintos-pesadelo, adultos demasiado altos e uma chama que se recusa a apagar." />
-  <meta property="og:image" content="icons/share-1024.png" />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://uligod-31.github.io/uliduli/" />
+  <meta property="og:image" content="https://uligod-31.github.io/uliduli/icons/share-1024.png" />
+  <meta name="twitter:card" content="summary_large_image" />
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
   <link rel="apple-touch-icon" href="icons/icon-180.png" />
   <link rel="manifest" href="manifest.webmanifest" />
@@ -35,7 +38,7 @@
     @keyframes ld { from { transform: translateX(-100%); } to { transform: translateX(260%); } }
     #splash.hide { opacity: 0; pointer-events: none; }
   </style>
-  <script type="module" crossorigin src="./assets/index-CaSGttCQ.js"></script>
+  <script type="module" crossorigin src="./assets/index-8HAzExuj.js"></script>
 </head>
 <body>
   <div id="game"></div>
@@ -54,7 +57,7 @@
     (function () {
       var l; try { l = localStorage.getItem('uliduli.lingua'); } catch (e) {}
       if (l !== 'pt' && l !== 'en') l = (navigator.language || 'pt').toLowerCase().indexOf('pt') === 0 ? 'pt' : 'en';
-      if (l === 'en') { var box = document.querySelector('#splash .box'); document.documentElement.lang = 'en'; for (var n = box.firstChild; n; n = n.nextSibling) if (n.nodeType === 3 && n.textContent.trim()) n.textContent = 'LIGHTING THE FLAME'; }
+      if (l === 'en') { document.querySelector('link[rel=manifest]').href = 'manifest-en.webmanifest'; var box = document.querySelector('#splash .box'); document.documentElement.lang = 'en'; for (var n = box.firstChild; n; n = n.nextSibling) if (n.nodeType === 3 && n.textContent.trim()) n.textContent = 'LIGHTING THE FLAME'; }
     })();
   </script>
   <script>
