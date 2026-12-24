@@ -39,7 +39,7 @@ export function mestra(): THREE.Group {
 export function polvo(): THREE.Group {
   const g = new THREE.Group(), body = dull(0x1a4a8a, 0.35, 0.1), bodyL = dull(0x2a7ac0, 0.35), ink = emit(0x44e0ff, 2.2);
   g.add(mesh(sph(1.15, 1, 1.15, 1), body, 0, 3.2, 0)); g.add(mesh(sph(0.8, 1, 0.5, 0.7), bodyL, 0, 2.6, 0.5));
-  for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2 + 0.4, r = 0.7; g.add(tube([V(Math.cos(a) * r * 0.5, 2.5, Math.sin(a) * r * 0.5), V(Math.cos(a) * r * 1.4, 1.6, Math.sin(a) * r * 1.4 + 0.3), V(Math.cos(a) * r * 2.0, 0.8 + (k % 2) * 0.3, Math.sin(a) * r * 1.9 + 0.5), V(Math.cos(a + 0.5) * r * 2.2, 0.2, Math.sin(a + 0.5) * r * 2.0 + 0.9)], 0.17 - (k % 3) * 0.02, k % 2 ? body : bodyL, 20)); }
+  for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2 + 0.4, r = 0.7; g.add(tube([V(Math.cos(a) * r * 0.5, 2.5, Math.sin(a) * r * 0.5), V(Math.cos(a) * r * 1.4, 1.6, Math.sin(a) * r * 1.4 + 0.3), V(Math.cos(a) * r * 2.0, 0.8 + (k % 2) * 0.3, Math.sin(a) * r * 1.9 + 0.5), V(Math.cos(a + 0.5) * r * 2.2, 0.2, Math.sin(a + 0.5) * r * 2.0 + 0.9)], 0.21 - (k % 3) * 0.02, k % 2 ? body : bodyL, 26)); const T = g.children[g.children.length - 1] as THREE.Mesh, path = (T.geometry as THREE.TubeGeometry).parameters.path as THREE.CatmullRomCurve3; for (let q = 0; q < 9; q++) { const u = 0.12 + q * 0.09, c = path.getPointAt(u), R = (0.21 - (k % 3) * 0.02) * (1 - 0.82 * Math.pow(u, 1.7)), d = path.getTangentAt(u), n = V(0, 0, 1).addScaledVector(d, -d.z).normalize(), e = V(0, 0, 0).crossVectors(d, n); for (const sd of [-1, 1]) { const o = c.clone().addScaledVector(n, R * 0.86).addScaledVector(e, sd * R * 0.4), v = mesh(new THREE.TorusGeometry(R * 0.24, R * 0.1, 8, 14), dull(0x9ad8ff, 0.3), o.x, o.y, o.z); v.quaternion.setFromUnitVectors(V(0, 0, 1), n); g.add(v); } } }
   for (let s = 0; s < 3; s++) for (const sd of [-1, 1]) g.add(mesh(sph(0.04), dull(0x9ad8ff, 0.3), sd * 0.2 + s * 0, 1.9 - s * 0.35, 1.35 + s * 0.1));
   for (const sd of [-1, 1]) { g.add(mesh(sph(0.34, 1, 1, 0.6), dull(0xf4f4ff, 0.2), sd * 0.45, 3.35, 0.95)); g.add(mesh(sph(0.17, 1, 1, 0.6), dull(0x050810, 0.2), sd * 0.45, 3.35, 1.18)); g.add(mesh(sph(0.05), emit(0x80f0ff, 2.6), sd * 0.4, 3.4, 1.26)); g.add(mesh(new THREE.TorusGeometry(0.4, 0.035, 6, 22), dull(0xc8a34a, 0.3, 0.8), sd * 0.45, 3.35, 1.0)); }
   g.add(mesh(new THREE.BoxGeometry(0.2, 0.03, 0.03), dull(0xc8a34a, 0.3, 0.8), 0, 3.4, 1.05));
@@ -74,6 +74,8 @@ export function comandante(): THREE.Group {
   g.add(mesh(new THREE.CylinderGeometry(0.55, 0.95, 2.3, 18), suit, 0, 1.3, 0)); g.add(mesh(sph(0.75, 1.2, 0.8, 0.8), suit, 0, 2.7, 0));
   g.add(mesh(new THREE.BoxGeometry(1.0, 0.1, 0.05), trim, 0, 2.2, 0.62)); for (let k = 0; k < 4; k++) g.add(mesh(sph(0.04), gold, -0.3 + k * 0.2, 2.5, 0.7));
   for (const s of [-1, 1]) { g.add(mesh(new THREE.BoxGeometry(0.5, 0.1, 0.3), gold, s * 0.95, 2.85, 0)); for (let k = 0; k < 4; k++) g.add(mesh(new THREE.CylinderGeometry(0.014, 0.01, 0.2, 4), gold, s * (0.8 + k * 0.1), 2.7, 0.15)); g.add(limb(V(s * 0.85, 2.7, 0), V(s * 1.15, 1.9, 0.4), 0.13, 0.09, suit)); hand(g, V(s * 1.18, 1.75, 0.45), skin, 0.12); }
+  for (let k = 0; k < 6; k++) { const x = 0.26 + (k % 3) * 0.13, y = 2.86 - Math.floor(k / 3) * 0.17; g.add(mesh(new THREE.BoxGeometry(0.075, 0.07, 0.02), k % 2 ? trim : dull(0xff2bd6, 0.5), x, y, 0.6 - (k % 3) * 0.045)); g.add(mesh(new THREE.CylinderGeometry(0.038, 0.038, 0.02, 14).rotateX(Math.PI / 2), gold, x, y - 0.075, 0.61 - (k % 3) * 0.045)); }
+  for (const s of [-1, 1]) g.add(mesh(new THREE.TorusGeometry(0.115, 0.025, 8, 20).rotateX(1.1), trim, s * 1.13, 1.94, 0.38));
   g.add(mesh(new THREE.CylinderGeometry(0.1, 0.14, 0.45, 10), skin, 0, 3.35, 0));
   const head = new THREE.Group(); head.position.set(0, 3.9, 0.05); g.add(head);
   head.add(mesh(sph(0.5, 1.0, 1.35, 0.95), skin)); head.add(mesh(sph(0.18, 1, 0.5, 0.6), skin, 0, -0.4, 0.3));
@@ -112,7 +114,7 @@ export function serafim(): THREE.Group {
   const g = new THREE.Group(), skin = dull(0xf4e4d4, 0.5), robe = dull(0xfff4e8, 0.8), wing = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8, emissive: 0xa0a8d0, emissiveIntensity: 0.45 }), gold = dull(0xe6b84a, 0.3, 0.85);
   g.add(mesh(new THREE.CylinderGeometry(0.4, 1.0, 2.7, 22, 1, true), new THREE.MeshStandardMaterial({ color: 0xfff4e8, roughness: 0.8, side: THREE.DoubleSide }), 0, 1.35, 0)); g.add(mesh(sph(0.55, 1, 1.35, 0.8), robe, 0, 2.7, 0));
   g.add(mesh(new THREE.TorusGeometry(0.5, 0.04, 6, 24), gold, 0, 2.2, 0).rotateX(Math.PI / 2));
-  for (const [s, y, sp, len] of [[1, 3.4, 0.35, 2.0], [1, 3.1, 0.2, 2.4], [1, 2.7, 0.05, 2.0]] as const) for (const sd of [-1, 1]) for (let k = 0; k < 8; k++) { const l = len * (1 - k * 0.07), f = mesh(new THREE.BoxGeometry(0.22, l, 0.03).translate(0, l / 2, 0), wing, sd * 0.4, y - 0.7, -0.5 - (y - 2.7) * 0.2); f.rotation.z = sd * (0.3 + k * 0.17 + sp); f.rotation.y = sd * 0.2; g.add(f); void s; }
+  for (const [s, y, sp, len] of [[1, 3.4, 0.35, 2.0], [1, 3.1, 0.2, 2.4], [1, 2.7, 0.05, 2.0]] as const) for (const sd of [-1, 1]) for (let k = 0; k < 8; k++) { const l = len * (1 - k * 0.07), f = mesh(new THREE.SphereGeometry(0.5, 12, 18).scale(0.3, l, 0.05).translate(0, l / 2, 0), wing, sd * 0.4, y - 0.7, -0.5 - (y - 2.7) * 0.2); f.rotation.z = sd * (0.3 + k * 0.17 + sp); f.rotation.y = sd * 0.2; g.add(f); void s; }
   for (const s of [-1, 1]) g.add(limb(V(s * 0.5, 2.95, 0), V(s * 0.5, 2.35, 0.7), 0.09, 0.065, robe));
   hand(g, V(-0.38, 2.35, 0.78), skin, 0.1); hand(g, V(0.38, 2.35, 0.78), skin, 0.1);
   const orb = mesh(sph(0.22), emit(0xfff0c0, 2.6), 0, 2.6, 0.95); g.add(orb); g.add(glowSprite(0xfff0c0, 1.6, 0.8)); g.children[g.children.length - 1].position.copy(orb.position);
@@ -130,9 +132,11 @@ export function serafim(): THREE.Group {
 /** O Velho Leão (Reino Animal): leão de juba imensa, cicatriz num olho, olhar dourado e coroa de erva seca. */
 export function leao(): THREE.Group {
   const g = new THREE.Group(), fur = dull(0xc89048, 0.9), mane = dull(0x9a4a14, 1), maneD = dull(0x6a2a0c, 1), dark = dull(0x1a0a04, 0.5);
-  g.add(mesh(sph(1.3, 1.25, 1.1, 0.9), fur, 0, 1.4, -0.3));
+  g.add(mesh(sph(1.05, 1.08, 1.32, 0.95), fur, 0, 1.45, -0.3)); for (const s of [-1, 1]) g.add(mesh(sph(0.62, 0.8, 1, 1.25), fur, s * 0.82, 0.62, -0.1));
   for (const s of [-1, 1]) { g.add(limb(V(s * 0.55, 1.5, 0.3), V(s * 0.55, 0.3, 1.1), 0.32, 0.26, fur)); g.add(mesh(sph(0.3, 1.05, 0.6, 1.5), fur, s * 0.55, 0.2, 1.3)); }
   const head = new THREE.Group(); head.position.set(0, 3.0, 0.4); g.add(head);
+  const maneL = dull(0xd8782a, 1); for (let r = 0; r < 4; r++) for (let k = 0; k < 9; k++) { const a = (k - 4) * 0.24, c = mesh(new THREE.ConeGeometry(0.17, 0.8, 9).rotateX(Math.PI).translate(0, -0.37, 0).scale(1, 1, 0.5), [maneL, mane, mane, maneD][r], Math.sin(a) * (0.75 + r * 0.06), 2.6 - r * 0.24, Math.cos(a) * 0.62 + 0.2 + r * 0.05); c.rotation.set(-0.25, 0, a * 0.4); g.add(c); }
+  for (let k = 0; k < 40; k++) { const a = (k / 40) * Math.PI * 2, c = mesh(new THREE.ConeGeometry(0.075, 0.42 + (k % 3) * 0.07, 9, 2), k % 3 ? maneL : mane, Math.cos(a) * 0.55, Math.sin(a) * 0.6, 0.06); c.rotation.z = a - Math.PI / 2 + 0.2 * Math.sin(k * 1.7); c.rotation.x = 0.2; head.add(c); }
   for (let k = 0; k < 56; k++) { const a = (k / 56) * Math.PI * 2, r = 0.62 + (k % 3) * 0.12, c = mesh(new THREE.ConeGeometry(0.1, 0.7 + (k % 4) * 0.1, 5), k % 2 ? mane : maneD, Math.cos(a) * r, Math.sin(a) * r * 1.1, -0.15 - (k % 3) * 0.05); c.rotation.z = a - Math.PI / 2; c.rotation.x = 0.35; head.add(c); }
   head.add(mesh(sph(0.55, 1, 1.05, 0.95), fur)); head.add(mesh(sph(0.3, 1.1, 0.8, 1.2), dull(0xdcb078, 0.8), 0, -0.2, 0.42)); head.add(mesh(sph(0.1, 1.3, 0.7, 0.8), dark, 0, -0.04, 0.68));
   head.add(mesh(new THREE.BoxGeometry(0.28, 0.025, 0.04), dark, 0, -0.34, 0.62));

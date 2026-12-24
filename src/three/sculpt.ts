@@ -5,7 +5,7 @@ import { litByFire } from './firelight';
 
 // Ferramentas de escultura para os guardas: caras com relevo, panos com pregas, matérias com textura e peças soldadas.
 
-export type Surf = 'cloth' | 'metal' | 'bark' | 'leather' | 'ice' | 'skin';
+export type Surf = 'fur' | 'cloth' | 'metal' | 'bark' | 'leather' | 'ice' | 'skin';
 const cache = new Map<Surf, { map: THREE.Texture; normal: THREE.Texture }>();
 
 /** Matéria repetível (tons claros: a cor vem do material). */
@@ -27,11 +27,14 @@ function surf(kind: Surf) {
   } else if (kind === 'bark') {    // casca: sulcos compridos
     for (let i = 0; i < 90; i++) { let x = r(0, N); const v = R() < 0.6 ? 0 : 255, a = r(0.18, 0.5), w = r(1.5, 6); for (const g of [c, h]) { g.strokeStyle = `rgba(${v},${v},${v},${g === h ? a * 1.6 : a})`; g.lineWidth = w; g.beginPath(); let q = x; g.moveTo(q, 0); for (let y = 16; y <= N; y += 16) { q = x + Math.sin(y * 0.05 + i) * 7; g.lineTo(q, y); } g.stroke(); } x += 1; }
     wear(14, 0.3);
+  } else if (kind === 'fur') {     // pelo: madeixas curtas a cair, com raízes escuras
+    c.fillStyle = '#b8b8b8'; c.fillRect(0, 0, N, N);
+    for (let i = 0; i < 5200; i++) { const x = r(0, N), y = r(-8, N), v = 70 + r(0, 185) | 0, l = r(7, 17), a = r(-0.35, 0.35); for (const g of [c, h]) { g.strokeStyle = `rgba(${v},${v},${v},${g === h ? 0.75 : 0.42})`; g.lineWidth = r(0.7, 1.8); for (const oy of [0, -N]) { g.beginPath(); g.moveTo(x, y + oy); g.quadraticCurveTo(x + a * l * 0.4, y + oy + l * 0.6, x + a * l, y + oy + l); g.stroke(); } } }
   } else if (kind === 'leather') { // couro: rugas e brilho gasto
     for (let i = 0; i < 260; i++) { const x = r(0, N), y = r(0, N); for (const g of [c, h]) { g.strokeStyle = `rgba(0,0,0,${g === h ? 0.5 : 0.2})`; g.lineWidth = 1.2; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + r(-12, 12), y + r(-12, 12), x + r(-18, 18), y + r(-18, 18)); g.stroke(); } }
     wear(20, 0.26);
   } else if (kind === 'ice') { for (let i = 0; i < 34; i++) { const x = r(0, N), y = r(0, N); for (const g of [c, h]) { g.strokeStyle = g === c ? 'rgba(255,255,255,.7)' : 'rgba(0,0,0,.6)'; g.lineWidth = r(0.7, 2); g.beginPath(); g.moveTo(x, y); g.lineTo(x + r(-50, 50), y + r(-50, 50)); g.lineTo(x + r(-60, 60), y + r(-60, 60)); g.stroke(); } } wear(20, 0.16); }
-  else { speck(1500, 0.07, 3); wear(20, 0.2); }
+  else { speck(1500, 0.06, 3); wear(14, 0.07); }
   speck(900, 0.06);
   const tx = (cv: HTMLCanvasElement, srgb: boolean) => { const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...(kind === 'cloth' ? [6, 5] : [2, 2]) as [number, number]); t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
   const out = { map: tx(cc, true), normal: tx(heightToNormal(hc, kind === 'cloth' ? 0.55 : 1.5), false) };
@@ -39,8 +42,13 @@ function surf(kind: Surf) {
 }
 
 export function stuff(kind: Surf, color: number, o: THREE.MeshStandardMaterialParameters = {}): THREE.MeshStandardMaterial {
-  const t = surf(kind), base = { cloth: [0.92, 0], metal: [0.36, 0.82], bark: [0.95, 0], leather: [0.42, 0.05], ice: [0.16, 0.1], skin: [0.72, 0] }[kind];
+  const t = surf(kind), base = { fur: [0.95, 0], cloth: [0.92, 0], metal: [0.36, 0.82], bark: [0.95, 0], leather: [0.42, 0.05], ice: [0.16, 0.1], skin: [0.72, 0] }[kind];
   return new THREE.MeshStandardMaterial({ color, map: t.map, normalMap: t.normal, normalScale: new THREE.Vector2(0.75, 0.75), roughness: base[0], metalness: base[1], vertexColors: true, ...o });
+}
+
+/** Dá matéria a um material que já existe, sem lhe mudar a cor. */
+export function grade(m: THREE.MeshStandardMaterial, kind: Surf) {
+  const t = surf(kind); m.map = t.map; m.normalMap = t.normal; m.normalScale.set(0.75, 0.75); m.vertexColors = true; m.needsUpdate = true;
 }
 
 const gauss = (x: number, y: number, cx: number, cy: number, sx: number, sy: number) => Math.exp(-(((x - cx) / sx) ** 2 + ((y - cy) / sy) ** 2));
@@ -51,9 +59,9 @@ const shade = (g: THREE.BufferGeometry, f: (x: number, y: number, z: number) => 
 };
 
 /** Cara chupada: arcadas, olheiras, maçãs do rosto, nariz, lábios e queixo. Raio 0.1. */
-export function faceGeo(): THREE.BufferGeometry {
+export function faceGeo(depth = 1): THREE.BufferGeometry {
   const g = new THREE.SphereGeometry(0.1, 56, 44), p = g.attributes.position;
-  const hollow = (x: number, y: number) => gauss(x, y, 0.042, 0.012, 0.021, 0.016) + 0.55 * gauss(x, y, 0.052, -0.042, 0.02, 0.024) + 0.6 * gauss(x, y, 0, -0.05, 0.034, 0.005);
+  const hollow = (x: number, y: number) => depth * (gauss(x, y, 0.042, 0.012, 0.021, 0.016) + 0.55 * gauss(x, y, 0.052, -0.042, 0.02, 0.024) + 0.6 * gauss(x, y, 0, -0.05, 0.034, 0.005));
   for (let i = 0; i < p.count; i++) {
     let x = p.getX(i), y = p.getY(i), z = p.getZ(i); const ax = Math.abs(x);
     if (z > 0) {
@@ -68,13 +76,13 @@ export function faceGeo(): THREE.BufferGeometry {
 }
 
 /** Pano com pregas, mais fundo e mais escuro para baixo; `ragged` = bainha rasgada. O topo fica em y = 0. */
-export function drape(r0: number, r1: number, h: number, folds: number, ragged = 0, a0 = 0, a1 = Math.PI * 2): THREE.BufferGeometry {
+export function drape(r0: number, r1: number, h: number, folds: number, ragged = 0, a0 = 0, a1 = Math.PI * 2, deep = 0.11): THREE.BufferGeometry {
   const g = new THREE.CylinderGeometry(1, 1, h, 72, 10, true, a0, a1).translate(0, -h / 2, 0), p = g.attributes.position;
   const fold = (a: number) => 0.6 * Math.sin(a * folds) + 0.4 * Math.sin(a * (folds + 3) + 1.3);
   const u = (y: number) => Math.min(1, Math.max(0, -y / h));
   const src = Float32Array.from(p.array as ArrayLike<number>);
   for (let i = 0; i < p.count; i++) {
-    const a = Math.atan2(src[i * 3 + 2], src[i * 3]), k = u(src[i * 3 + 1]), r = (r0 + (r1 - r0) * Math.pow(k, 0.8)) * (1 + 0.11 * k * fold(a));
+    const a = Math.atan2(src[i * 3 + 2], src[i * 3]), k = u(src[i * 3 + 1]), r = (r0 + (r1 - r0) * Math.pow(k, 0.8)) * (1 + deep * k * fold(a));
     p.setXYZ(i, Math.cos(a) * r, src[i * 3 + 1] - ragged * k * k * k * (0.5 + 0.5 * Math.sin(a * 13 + 0.7) * Math.sin(a * 7)), Math.sin(a) * r);
   }
   g.computeVertexNormals();
@@ -107,6 +115,7 @@ export function weld(pivots: THREE.Object3D[], rim: THREE.Color) {
             for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(k)) g.deleteAttribute(k);
             if (!g.attributes.color) g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(1), 3));
             if (!g.index) g.setIndex(Array.from({ length: n }, (_, i) => i));
+            if (m.matrixWorld.determinant() < 0) { const ix = g.index!; for (let i = 0; i < ix.count; i += 3) { const a = ix.getX(i); ix.setX(i, ix.getX(i + 1)); ix.setX(i + 1, a); } }   // peças espelhadas
             (groups.get(mat) ?? groups.set(mat, []).get(mat)!).push(g);
           }
         }
@@ -118,7 +127,7 @@ export function weld(pivots: THREE.Object3D[], rim: THREE.Color) {
     for (const [mat, gs] of groups) {
       const mesh = new THREE.Mesh(mergeGeometries(gs, false)!, mat); gs.forEach((g) => g.dispose());
       const std = (mat as THREE.MeshStandardMaterial).isMeshStandardMaterial;
-      mesh.castShadow = std && !mat.transparent; P.add(mesh); mats.add(mat);
+      mesh.castShadow = std && !mat.transparent; mesh.userData = { ...gs[0].userData }; P.add(mesh); mats.add(mat);
     }
   }
   for (const m of mats) if ((m as THREE.MeshStandardMaterial).isMeshStandardMaterial && !m.transparent) litByFire(m as THREE.MeshStandardMaterial, undefined, rim);

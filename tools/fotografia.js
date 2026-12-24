@@ -61,3 +61,11 @@ window.__custo = async (id, level = 2, n = 40) => {
   for (let i = 0; i < 12; i++) draw();
   const t = performance.now(); for (let i = 0; i < n; i++) draw(); return +((performance.now() - t) / n).toFixed(2);
 };
+/** o Uli montado em cada animal, visto de perto; e os retratos dos diálogos */
+window.__montado = async (name, kinds, portraits = []) => {
+  const { snap } = await import('/src/three/snap.ts'), W = 420, H = 520, sheet = document.createElement('canvas'); sheet.width = W * (kinds.length + portraits.length); sheet.height = H; const g = sheet.getContext('2d');
+  await start({ world: 'animal', level: 1, skipIntro: true }, 30); const st = __stage; st.introT = 1; let x = 0;
+  for (const k of kinds) { st.setMount(k); st.vw.zoom = 0.55; st.vw.pitch = -0.35; for (let i = 0; i < 40; i++) st.step(0.05); st.render(); const c = st.el, s = c.width * 0.62; g.drawImage(c, c.width * 0.19, c.height * 0.2, s, s * H / W, x, 0, W, H); x += W; }
+  for (const k of portraits) { g.drawImage(snap.portrait(k, W, H), x, 0); x += W; }
+  await fetch('http://127.0.0.1:5199/' + name + '.jpg', { method: 'POST', body: sheet.toDataURL('image/jpeg', 0.92) }).catch(() => 0);
+};

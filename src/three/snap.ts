@@ -98,7 +98,7 @@ class Snap {
     const bgc = document.createElement('canvas'); bgc.width = 256; bgc.height = 320;
     const g = bgc.getContext('2d')!;
     const rg = g.createRadialGradient(128, 150, 10, 128, 160, 260);
-    rg.addColorStop(0, '#' + new THREE.Color(accent).multiplyScalar(ln ? 0.07 : 0.42).getHexString());
+    rg.addColorStop(0, '#' + new THREE.Color(accent).multiplyScalar(ln ? 0.2 : 0.42).getHexString());
     rg.addColorStop(1, ln ? '#05080a' : '#0c0d12');
     g.fillStyle = rg; g.fillRect(0, 0, 256, 320);
     // chão de xadrez dalinesco ao fundo
@@ -108,6 +108,7 @@ class Snap {
     const bg = new THREE.CanvasTexture(bgc); bg.colorSpace = THREE.SRGBColorSpace;
     scene.background = bg;
 
+    clearFires();
     const { group, center, dist } = buildPortrait(kind);
     scene.add(group);
     // aspeto de ilustração: contorno de tinta + pele/tecido com relevo
@@ -133,11 +134,11 @@ class Snap {
     floor.rotation.x = -Math.PI / 2; floor.position.y = -0.02; floor.receiveShadow = true;
     scene.add(floor);
 
-    scene.add(new THREE.HemisphereLight(ln ? 0x9db8b0 : 0xcfd8ff, ln ? 0x0a0f10 : 0x201830, ln ? 0.55 : 1.1));
-    const key = new THREE.DirectionalLight(ln ? 0xd8e8dc : 0xfff0dc, ln ? 2.2 : 3.2); key.position.set(-4, 7, 6); key.castShadow = true; key.shadow.mapSize.set(1024, 1024);
+    scene.add(new THREE.HemisphereLight(ln ? 0x9db8b0 : 0xcfd8ff, ln ? 0x0a0f10 : 0x201830, ln ? 1.05 : 1.1));
+    const key = new THREE.DirectionalLight(ln ? 0xd8e8dc : 0xfff0dc, ln ? 3.3 : 3.2); key.position.set(-4, 7, 6); key.castShadow = true; key.shadow.mapSize.set(1024, 1024);
     key.shadow.camera.left = -5; key.shadow.camera.right = 5; key.shadow.camera.top = 6; key.shadow.camera.bottom = -2; key.shadow.camera.far = 30;
     scene.add(key);
-    const rim = new THREE.DirectionalLight(accent, ln ? 1.6 : 3.4); rim.position.set(5, 4, -5); scene.add(rim);
+    const rim = new THREE.DirectionalLight(accent, ln ? 2.4 : 3.4); rim.position.set(5, 4, -5); scene.add(rim);
     const rim2 = new THREE.DirectionalLight(ln ? 0x5a7a74 : 0xff4fd8, ln ? 0.8 : 1.4); rim2.position.set(-6, 2, -4); scene.add(rim2);
 
     const cam = new THREE.PerspectiveCamera(30, w / h, 0.1, 100);
