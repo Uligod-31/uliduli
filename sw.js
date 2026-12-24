@@ -1,8 +1,8 @@
 // Service worker. A página vem sempre da rede, confirmada com o servidor (sem a cache de 10 minutos do navegador);
 // os ficheiros com nome único (assets/) ficam guardados; sem rede, joga-se com o que estiver guardado.
-const CACHE = 'uliduli-2.13.0';
+const CACHE = 'uliduli-2.14.0';
 // a lista dos ficheiros do jogo é escrita aqui na publicação
-const FILES = './|manifest.webmanifest|manifest-en.webmanifest|icon.svg|icons/icon-192.png|assets/index-DV4FqJD5.js|assets/worker-B5wPYNc9.js'.split('|');
+const FILES = './|manifest.webmanifest|manifest-en.webmanifest|icon.svg|icons/icon-192.png|assets/index-CySkEmRv.js|assets/worker-B5wPYNc9.js'.split('|');
 self.addEventListener('install', (e) => {
   self.skipWaiting();
   // um ficheiro que falhe não impede a instalação: guarda-se quando for pedido
