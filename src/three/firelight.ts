@@ -16,11 +16,12 @@ export function clearFires(from = 0) { for (let i = from; i < FIRES; i++) pos[i]
 
 export interface Contact { map: THREE.Texture; cols: number; rows: number }
 
-/** Junta a luz viva a um material normal; no chão, também a sombra de contacto junto às paredes. */
-export function litByFire(mat: THREE.MeshStandardMaterial, contact?: Contact) {
+/** Junta a luz viva a um material normal; no chão, também a sombra de contacto junto às paredes; nos guardas, um contorno de luz. */
+export function litByFire(mat: THREE.MeshStandardMaterial, contact?: Contact, rim?: THREE.Color) {
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U);
     if (contact) { s.uniforms.uAo = { value: contact.map }; s.uniforms.uAoS = { value: new THREE.Vector2(1 / contact.cols, 1 / contact.rows) }; }
+    if (rim) s.uniforms.uRim = { value: rim };
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vFw; varying vec3 vFl;')
       .replace('#include <project_vertex>', `#include <project_vertex>
@@ -31,7 +32,7 @@ export function litByFire(mat: THREE.MeshStandardMaterial, contact?: Contact) {
         vFl = fw.xyz; vFw = (modelMatrix * fw).xyz;`);
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
-        varying vec3 vFw; varying vec3 vFl; uniform vec4 uFire[${FIRES}]; uniform vec3 uFireC[${FIRES}];
+        varying vec3 vFw; varying vec3 vFl; uniform vec4 uFire[${FIRES}]; uniform vec3 uFireC[${FIRES}]; ${rim ? 'uniform vec3 uRim;' : ''}
         ${contact ? 'uniform sampler2D uAo; uniform vec2 uAoS;' : ''}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         ${contact ? 'diffuseColor.rgb *= vFl.y > -0.04 ? texture2D(uAo, vec2(vFl.x * uAoS.x + 0.5, 0.5 - vFl.z * uAoS.y)).r : mix(0.28, 0.8, smoothstep(-0.45, -0.04, vFl.y));' : ''}`)
@@ -44,9 +45,10 @@ export function litByFire(mat: THREE.MeshStandardMaterial, contact?: Contact) {
             fire += uFireC[i] * (at * at / (0.55 + d2 * 1.5)) * max(0.0, dot(fn, L) * inversesqrt(d2 + 0.001) * 0.8 + 0.2);
           }
           reflectedLight.directDiffuse += fire * material.diffuseColor;
+          ${rim ? 'reflectedLight.directSpecular += uRim * (0.12 + diffuseColor.rgb) * pow(1.0 - saturate(dot(normal, geometryViewDir)), 3.0) * 1.5;' : ''}
         }`);
   };
-  mat.customProgramCacheKey = () => (contact ? 'fogo-chao' : 'fogo');
+  mat.customProgramCacheKey = () => (contact ? 'fogo-chao' : rim ? 'fogo-contorno' : 'fogo');
   return mat;
 }
 

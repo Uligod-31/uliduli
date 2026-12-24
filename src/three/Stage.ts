@@ -22,6 +22,7 @@ import { sfx } from '../core/audio';
 import { mix, brandAt } from '../core/theme';
 import { glowSprite, hdr, disposeTree } from './common';
 import { setFire, clearFires, FIRES } from './firelight';
+import { flameTime, flamePx } from './flame';
 
 export type ViewMode = 'follow' | 'overview';
 
@@ -298,7 +299,7 @@ export class Stage {
   loadConcert(c: Concert) {
     this.clear();
     this.maze = undefined;
-    this.concert = c;
+    this.concert = c; clearFires();
     this.scene.add(c.group);
     const night = new THREE.Color(0x0a0b12);
     this.scene.background = night; this.scene.fog = new THREE.Fog(night, 20, 40);
@@ -488,7 +489,7 @@ export class Stage {
       this.ghost = makeUli();
       // um Uli de vidro azul: vê-se que é um eco e não o próprio
       const glass = new THREE.MeshBasicMaterial({ color: hdr(0x6fd8ff, 1.15), transparent: true, opacity: 0.42, depthWrite: false, toneMapped: false });
-      this.ghost.traverse((n: any) => { if (n.isMesh) n.material = glass; if (n.isSprite) n.visible = false; });
+      this.ghost.traverse((n: any) => { if (n.isMesh) n.material = glass; if (n.isSprite || n.isPoints) n.visible = false; });
       this.scene.add(this.ghost);
     }
     const at = this.island.cellPos(cell);
@@ -711,7 +712,7 @@ export class Stage {
     this.render();
   };
   /** Desenha uma imagem (o último passo faz a revelação: exposição, tom, cor e contraste). */
-  render() { this.fx.uniforms.expo.value = this.renderer.toneMappingExposure; this.fx.uniforms.punch.value = this.maze ? 1 : 0; this.composer.render(); }
+  render() { flameTime.value = this.t % 600; flamePx.value = this.renderer.domElement.height; this.fx.uniforms.expo.value = this.renderer.toneMappingExposure; this.fx.uniforms.punch.value = this.maze ? 1 : 0; this.composer.render(); }
 
   private worldPlayer(out: THREE.Vector3) {
     return this.island!.gridPos(this.player.x, this.player.y, out);

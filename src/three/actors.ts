@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { brandAt } from '../core/theme';
+import { embers, flameMat } from './flame';
 import { beamTexture, glowSprite, glowTexture, hdr } from './common';
 
 /**
@@ -257,21 +258,14 @@ export function makeGuardSpade(): THREE.Group {
 /** Chama de vela flutuante (o coletável): gota laranja com núcleo creme e halo de brasa. */
 export function makeFlame(_accent: number): THREE.Group {
   const g = new THREE.Group();
-  const prof = (k: number) => [[0, 0], [0.06, 0.01], [0.105, 0.07], [0.1, 0.14], [0.065, 0.24], [0.03, 0.33], [0, 0.43]].map(([r, y]) => new THREE.Vector2(r * k * 1.9, y * k * 1.9));
-  const mk = (k: number, lo: number[], hi: number[]) => {
-    const geo = new THREE.LatheGeometry(prof(k), 18);
-    const pos = geo.attributes.position, col = new Float32Array(pos.count * 3);
-    for (let i = 0; i < pos.count; i++) {
-      const t = Math.min(1, Math.max(0, pos.getY(i) / (0.43 * k * 1.9)));
-      for (let c = 0; c < 3; c++) col[i * 3 + c] = lo[c] + (hi[c] - lo[c]) * t;
-    }
-    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    return new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }));
-  };
-  const outer = mk(1, [0.72, 0.06, 0.0], [1.0, 0.24, 0.0]);
-  (outer.material as THREE.MeshBasicMaterial).transparent = true; (outer.material as THREE.MeshBasicMaterial).opacity = 0.84;
-  const inner = mk(0.7, [1.4, 0.62, 0.06], [1.65, 1.0, 0.24]);
-  inner.position.set(0, 0.025, 0.035);
+  const prof = (k: number) => new THREE.SplineCurve([[0, 0], [0.06, 0.01], [0.105, 0.07], [0.1, 0.14], [0.065, 0.24], [0.03, 0.33], [0, 0.43]].map(([r, y]) => new THREE.Vector2(r * k * 1.9, y * k * 1.9))).getPoints(28).map((v) => new THREE.Vector2(Math.max(0, v.x), v.y));
+  const ph = Math.random() * 20, mk = (k: number, heat: number, ragged: number, grain: number) => new THREE.Mesh(new THREE.LatheGeometry(prof(k), 30), flameMat({ y0: 0, y1: 0.82 * k, heat, ragged, grain, sway: 0.05 * k, ph }));
+  const outer = mk(1, -0.02, 0.85, 7); outer.renderOrder = 2;
+  const inner = mk(0.8, 0.36, 0, 5.5); inner.position.set(0, 0.025, 0.02); inner.renderOrder = 1;
+  // línguas soltas à volta da base
+  const licks = new THREE.Group();
+  for (let i = 0; i < 5; i++) { const a = Math.PI * (-0.08 - i * 0.21), l = new THREE.Mesh(new THREE.LatheGeometry(prof(0.36 + (i % 3) * 0.08), 12), flameMat({ y0: 0, y1: 0.32, heat: -0.08, ragged: 1, grain: 10, sway: 0.05, ph: ph + i * 3 })); l.position.set(Math.cos(a) * 0.15, 0.03, Math.sin(a) * 0.15); l.rotation.set(Math.sin(a) * 0.4, 0, -Math.cos(a) * 0.4); l.renderOrder = 2; licks.add(l); }
+  const em = embers(9, 0.12, 0.95, 0.036);
   const halo = glowSprite(0xff5a0a, 0.95, 0.28); halo.position.y = 0.22;
   // olhos enormes como os do Uli (com brilho): seguem-te e piscam
   const eyes = new THREE.Group();
@@ -281,10 +275,12 @@ export function makeFlame(_accent: number): THREE.Group {
     const e = new THREE.Mesh(new THREE.SphereGeometry(0.043, 14, 12), new THREE.MeshBasicMaterial({ color: 0x1a0c05 }));
     e.scale.set(0.82, 1.38, 0.55);
     const shine = new THREE.Mesh(new THREE.SphereGeometry(0.013, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff })); shine.position.set(0.011, 0.022, 0.028);
-    eg.add(e, shine); eyes.add(eg); lids.push(eg);
+    const rimE = new THREE.Mesh(new THREE.SphereGeometry(0.0458, 18, 14), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.7, 0.07, 0.0), toneMapped: false })); rimE.scale.set(0.83, 1.37, 0.45);
+    const spark = new THREE.Mesh(new THREE.SphereGeometry(0.007, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffc890 })); spark.position.set(-0.012, -0.024, 0.026);
+    eg.add(rimE, e, shine, spark); for (const o of eg.children) o.renderOrder = 3; eyes.add(eg); lids.push(eg);
   }
   const body = new THREE.Group();
-  body.add(outer, inner, eyes);
+  body.add(outer, inner, licks, em, eyes);
   body.position.y = -0.2;
   g.add(body, halo);
   g.position.y = 0.5;
