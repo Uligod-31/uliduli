@@ -5,7 +5,7 @@ import { SoundWall } from '../core/concerto';
 import { CharKind } from '../art/characters';
 import { brandAt } from '../core/theme';
 import { buildPortrait } from './characters3d';
-import { glowSprite, hdr, disposeTree } from './common';
+import { glowSprite, hdr, disposeTree, SpotMaterial } from './common';
 
 type CellPos = (i: number, out?: THREE.Vector3) => THREE.Vector3;
 const BARS = 5;
@@ -14,7 +14,7 @@ export class DuelFx {
   group = new THREE.Group();
   private giant: THREE.Group;
   private walls: { w: SoundWall; root: THREE.Group; bars: THREE.Mesh[]; caps: THREE.Mesh[]; mat: THREE.MeshBasicMaterial; floor: THREE.MeshBasicMaterial; cur: number }[] = [];
-  private spots: { pivot: THREE.Group; mat: THREE.MeshBasicMaterial; i: number }[] = [];
+  private spots: { pivot: THREE.Group; mat: SpotMaterial; i: number }[] = [];
   private closed = -1;
   private warn = -1;
   private bar = 0;
@@ -62,7 +62,7 @@ export class DuelFx {
 
     const beam = new THREE.CylinderGeometry(0.08, radius * 0.32, radius * 2.6, 24, 1, true).translate(0, -radius * 1.3, 0);
     for (let i = 0; i < 4; i++) {
-      const mat = new THREE.MeshBasicMaterial({ color: this.colors[i], transparent: true, opacity: 0.06, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, fog: false });
+      const mat = new SpotMaterial(this.colors[i]);
       const pivot = new THREE.Group();
       pivot.position.set((i < 2 ? -1 : 1) * radius * 1.05, radius * 1.9, (i % 2 ? 1 : -1) * radius * 0.8);
       pivot.add(new THREE.Mesh(beam, mat), glowSprite(this.colors[i], 1.2, 0.8));
@@ -95,8 +95,8 @@ export class DuelFx {
       x.floor.opacity = 0.12 + 0.6 * x.cur + 0.5 * flicker;
     }
     for (const s of this.spots) {
-      s.mat.color.set(this.colors[(this.bar + s.i) % this.colors.length]);
-      s.mat.opacity = 0.012 + 0.05 * k * ((this.beat + s.i) % 2 ? 1 : 0.35);
+      s.mat.tint.set(this.colors[(this.bar + s.i) % this.colors.length]);
+      s.mat.strength = 0.03 + 0.1 * k * ((this.beat + s.i) % 2 ? 1 : 0.35);
       s.pivot.rotation.z = (s.i < 2 ? 1 : -1) * (0.55 + Math.sin(t * 0.8 + s.i) * 0.25);
       s.pivot.rotation.x = (s.i % 2 ? -1 : 1) * (0.35 + Math.cos(t * 0.6 + s.i * 2) * 0.2);
     }

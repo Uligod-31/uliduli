@@ -1,7 +1,7 @@
 ﻿import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { glowTexture, hdr } from './common';
-import { mossDecal, puddleBlob } from './pbr';
+import { mossDecal, noiseNormal, puddleBlob } from './pbr';
 
 export interface DecorOpts {
   cols: number;
@@ -37,6 +37,14 @@ const merge = (gs: THREE.BufferGeometry[]) => {
  * Detalhe de cenário: musgo, poças, entulho, ossos, caveiras, ervas secas, lápides, velas, cogumelos
  * e archotes nas paredes. Tudo em malhas instanciadas (poucas chamadas de desenho).
  */
+/** Montinho de neve: contorno irregular e macio (as esferas pobres viam-se como octógonos). */
+function snowGeo(): THREE.BufferGeometry {
+  const g = new THREE.SphereGeometry(1, 28, 10), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getZ(i), p.getX(i)), k = 0.86 + 0.1 * Math.sin(a * 3 + 1) + 0.07 * Math.sin(a * 5 + 2.4) + 0.05 * Math.sin(a * 8); p.setXYZ(i, p.getX(i) * k, p.getY(i), p.getZ(i) * k); }
+  g.computeVertexNormals(); return g;
+}
+const snowMat = () => new THREE.MeshStandardMaterial({ color: 0xd3e0ee, roughness: 0.85, normalMap: noiseNormal(), normalScale: new THREE.Vector2(0.35, 0.35) });
+
 export function buildDecor(o: DecorOpts): Decor {
   const group = new THREE.Group();
   const { cols, rows, rng } = o;
@@ -138,7 +146,7 @@ export function buildDecor(o: DecorOpts): Decor {
     const mesh = new THREE.InstancedMesh(merge(parts), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.08, metalness: 0.1, emissive: 0x2a6a9a, emissiveIntensity: 0.7, envMapIntensity: 1.8 }), l.length);
     l.forEach((i, k) => { const c = corner(i); mesh.setMatrixAt(k, compose(c.x, 0, c.z, rng() * 6.28, 0.9 + rng() * 0.9)); });
     mesh.castShadow = true; group.add(mesh);
-    const ls = pick(0.2), snow = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 5), new THREE.MeshStandardMaterial({ color: 0xeef6ff, roughness: 0.9 }), ls.length);
+    const ls = pick(0.2), snow = new THREE.InstancedMesh(snowGeo(), snowMat(), ls.length);
     place(ls, (_i, x, z) => { const s = 0.07 + rng() * 0.1; return compose(x, 0, z, 0, s * 1.4, s * 0.45, s); }, snow);
     group.add(snow);
   }
@@ -194,7 +202,7 @@ export function buildDecor(o: DecorOpts): Decor {
     const sp: THREE.BufferGeometry[] = [col(new THREE.CylinderGeometry(0.11, 0.11, 0.02, 14).translate(0, 0.012, 0), 0x6a4a2a), col(new THREE.CylinderGeometry(0.095, 0.095, 0.022, 14).translate(0, 0.013, 0), 0x8a2a1a), col(new THREE.SphereGeometry(0.03, 8, 6, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, 0.024, 0), 0xaaaaaa)];
     const sh = new THREE.InstancedMesh(merge(sp), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.2 }), ls.length);
     place(ls, (_i, x, z) => compose(x, 0, z, rng() * 6.28, 0.9 + rng() * 0.4), sh); sh.castShadow = true; group.add(sh);
-    const ln = pick(0.18), snow = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 5), new THREE.MeshStandardMaterial({ color: 0xeef4fa, roughness: 0.9 }), ln.length);
+    const ln = pick(0.18), snow = new THREE.InstancedMesh(snowGeo(), snowMat(), ln.length);
     place(ln, (_i, x, z) => { const s = 0.06 + rng() * 0.09; return compose(x, 0, z, 0, s * 1.5, s * 0.4, s); }, snow); group.add(snow);
   }
   if (o.style === 'egypt') {
@@ -345,7 +353,7 @@ export function buildDecor(o: DecorOpts): Decor {
     if ((o.style === 'ice' || o.style === 'viking') && o.segs.length) {
       const n = o.style === 'ice' ? 56 : 34;
       const ic = new THREE.InstancedMesh(new THREE.ConeGeometry(0.018, 0.16, 5).rotateX(Math.PI), new THREE.MeshStandardMaterial({ color: 0xd6efff, emissive: 0x3a86b8, emissiveIntensity: 0.55, roughness: 0.06, metalness: 0.1, transparent: true, opacity: 0.88, envMapIntensity: 2 }), n);
-      const caps = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 5), new THREE.MeshStandardMaterial({ color: 0xf2f8ff, roughness: 0.9 }), n);
+      const caps = new THREE.InstancedMesh(snowGeo(), snowMat(), n);
       for (let i = 0; i < n; i++) {
         const w = onWall(), len = 0.5 + rng() * 1.5, a = lateral(w, o.wallT / 2 - 0.012, (rng() - 0.5) * 0.3);
         ic.setMatrixAt(i, M.compose(new THREE.Vector3(a.x, o.wallH - 0.08 * len, a.z), Q.identity(), new THREE.Vector3(1, len, 1)).clone());

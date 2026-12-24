@@ -2,7 +2,6 @@
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { Maze } from '../core/maze';
 import { WorldDef } from '../worlds';
@@ -22,6 +21,7 @@ import type { Weather as WeatherMode } from '../worlds';
 import { sfx } from '../core/audio';
 import { mix, brandAt } from '../core/theme';
 import { glowSprite, hdr, disposeTree } from './common';
+import { setFire, clearFires, FIRES } from './firelight';
 
 export type ViewMode = 'follow' | 'overview';
 
@@ -145,42 +145,52 @@ export class Stage {
     this.composer.addPass(this.bloom);
     // grão, vinheta e aberração cromática: ar de filme sujo / punk
     this.fx = new ShaderPass({
-      uniforms: { tDiffuse: { value: null }, time: { value: 0 }, pulse: { value: 0 }, danger: { value: 0 }, grade: { value: 0 }, tilt: { value: 0 }, lift: { value: 0 }, res: { value: new THREE.Vector2(1 / 400, 1 / 700) }, candle: { value: new THREE.Vector2(0.5, 0.5) }, cr: { value: 1 }, dim: { value: 0 }, low: { value: 0 }, flash: { value: 0 }, warp: { value: 0 } },
+      uniforms: { tDiffuse: { value: null }, time: { value: 0 }, pulse: { value: 0 }, danger: { value: 0 }, grade: { value: 0 }, lift: { value: 0 }, res: { value: new THREE.Vector2(1 / 400, 1 / 700) }, candle: { value: new THREE.Vector2(0.5, 0.5) }, cr: { value: 1 }, dim: { value: 0 }, low: { value: 0 }, flash: { value: 0 }, warp: { value: 0 }, punch: { value: 0 }, expo: { value: 1 }, shade: { value: new THREE.Color(0, 0, 0) } },
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
-      fragmentShader: `uniform sampler2D tDiffuse; uniform float time; uniform float pulse; uniform float danger; uniform float grade; uniform float tilt; uniform float lift; uniform vec2 res; uniform vec2 candle; uniform float cr; uniform float dim; uniform float low; uniform float flash; uniform float warp; varying vec2 vUv;
+      fragmentShader: `uniform sampler2D tDiffuse; uniform float time; uniform float pulse; uniform float danger; uniform float grade; uniform float punch; uniform float expo; uniform vec3 shade; uniform float lift; uniform vec2 res; uniform vec2 candle; uniform float cr; uniform float dim; uniform float low; uniform float flash; uniform float warp; varying vec2 vUv;
         float h1(float x){ return fract(sin(x * 91.7) * 43758.5453); }
-        vec3 smp(vec2 uv, vec2 bp){ vec3 a = texture2D(tDiffuse, uv).rgb * 0.36; a += texture2D(tDiffuse, uv + vec2(bp.x, 0.0)).rgb * 0.16; a += texture2D(tDiffuse, uv - vec2(bp.x, 0.0)).rgb * 0.16; a += texture2D(tDiffuse, uv + vec2(0.0, bp.y)).rgb * 0.16; a += texture2D(tDiffuse, uv - vec2(0.0, bp.y)).rgb * 0.16; return a; }
         float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
+        vec3 aces(vec3 v){
+          v = mat3(0.59719,0.07600,0.02840, 0.35458,0.90834,0.13383, 0.04823,0.01566,0.83777) * v;
+          vec3 a = v * (v + 0.0245786) - 0.000090537, b = v * (0.983729 * v + 0.4329510) + 0.238081;
+          return clamp(mat3(1.60475,-0.10208,-0.00327, -0.53108,1.10813,-0.07276, -0.07367,-0.00605,1.07602) * (a / b), 0.0, 1.0);
+        }
         void main(){
           vec2 c = vUv - 0.5; float d = dot(c,c);
           // falha de ecrã (Neon): fatias que saltam de lado e cores que se separam
           float slice = step(0.62, h1(floor(vUv.y * 34.0) + floor(time * 3.0))) * warp;
           vec2 uvG = vUv + vec2(slice * (h1(floor(vUv.y * 34.0) * 3.1 + time) - 0.5) * 0.16, 0.0);
-          vec2 off = c * (d * 0.005 + pulse * 0.01 + danger * 0.02) + vec2(warp * 0.018, 0.0);
-          float bl = smoothstep(0.28, 0.52, abs(vUv.y - 0.5)) * tilt; vec2 bp = res * bl * 4.5;
-          vec3 col = bl > 0.02 ? vec3(smp(uvG + off, bp).r, smp(uvG, bp).g, smp(uvG - off, bp).b) : vec3(texture2D(tDiffuse, uvG + off).r, texture2D(tDiffuse, uvG).g, texture2D(tDiffuse, uvG - off).b);
+          // no jogo as cores quase não se separam: as franjas vermelhas e verdes tiravam nitidez às paredes
+          vec2 off = c * mix(d * 0.005 + pulse * 0.01, d * 0.0012 + pulse * 0.0025, punch) + vec2(warp * 0.018, 0.0);
+          vec3 col = vec3(texture2D(tDiffuse, uvG + off).r, texture2D(tDiffuse, uvG).g, texture2D(tDiffuse, uvG - off).b);
           vec3 nb = (texture2D(tDiffuse, vUv + vec2(res.x, 0.0)).rgb + texture2D(tDiffuse, vUv - vec2(res.x, 0.0)).rgb + texture2D(tDiffuse, vUv + vec2(0.0, res.y)).rgb + texture2D(tDiffuse, vUv - vec2(0.0, res.y)).rgb) * 0.25;
-          col = max(col + clamp(col - nb, -0.3, 0.3) * 0.7, 0.0);
-          col = mix(col, max((col - 0.32) * 1.14 + 0.32, 0.0), smoothstep(0.05, 0.5, dot(col, vec3(0.333))));
+          col = max(col + clamp(col - nb, -0.3, 0.3) * mix(0.7, 0.5, punch), 0.0);
+          col = mix(col, max((col - 0.32) * 1.14 + 0.32, 0.0), smoothstep(0.05, 0.5, dot(col, vec3(0.333))) * (1.0 - punch));
           col += lift * (1.0 - smoothstep(0.0, 0.32, dot(col, vec3(0.333)))) * (col * 1.2 + 0.012);
           col *= 1.0 - smoothstep(0.2, 0.7, d) * (0.38 + 0.2 * grade);
-          float lu = dot(col, vec3(0.299, 0.587, 0.114));
-          col = mix(col, vec3(lu), 0.4 * grade);
-          col *= mix(vec3(1.0), vec3(0.93, 1.03, 1.02), grade);
-          col = mix(col, col * col * 1.6, 0.25 * grade);
-          col += vec3(0.55, 0.0, 0.06) * danger * smoothstep(0.08, 0.5, d) * (0.65 + 0.35 * sin(time * 0.6));
+          col += vec3(0.42, 0.0, 0.04) * danger * smoothstep(0.24, 0.52, d) * (0.32 + 0.14 * sin(time * 0.6));
           // Chama Viva: longe do Uli escurece; o que brilha por si (chamas, portal, arestas de néon) continua a ver-se
           float away = length((vUv - candle) * vec2(res.y / res.x, 1.0));
           float keep = smoothstep(0.7, 1.5, dot(col, vec3(0.299, 0.587, 0.114)));
           col *= 1.0 - dim * smoothstep(cr, cr + 0.26, away) * (1.0 - 0.7 * keep);
           col += vec3(0.42, 0.13, 0.0) * low * smoothstep(0.1, 0.5, d) * (0.6 + 0.4 * sin(time * 0.9));
           col += vec3(1.0, 0.55, 0.22) * flash * (1.0 - smoothstep(0.0, 0.12 + 0.5 * (1.0 - flash), away)) * 0.5;
-          col += (h(vUv * 900.0 + time) - 0.5) * 0.012;
-          gl_FragColor = vec4(col, 1.0);
+          // revelação: curva de filme que guarda o tom das cores fortes (só por canal, laranjas e néons ficavam pastel)
+          col *= expo / 0.6;
+          vec3 film = aces(col); float pk = max(col.r, max(col.g, col.b));
+          vec3 pure = col / max(pk, 1e-4) * aces(vec3(pk));
+          col = mix(film, pure, 0.6 * punch);
+          col = mix(col * 12.92, 1.055 * pow(max(col, 1e-5), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, col));
+          // cor e contraste no espaço do ecrã, com as sombras a puxar ao tom do mundo (nunca negro morto)
+          float lu = dot(col, vec3(0.299, 0.587, 0.114));
+          vec3 g2 = mix(vec3(lu), col, 1.16 - 0.14 * grade);
+          g2 = mix(g2, g2 * g2 * (3.0 - 2.0 * g2), 0.42);
+          g2 += shade * (1.0 - smoothstep(0.0, 0.38, lu));
+          col = mix(col, g2, punch);
+          gl_FragColor = vec4(clamp(col, 0.0, 1.0) + (h(vUv * 900.0 + time) - 0.5) * mix(0.02, 0.013, punch), 1.0);
         }`,
     });
     this.composer.addPass(this.fx);
-    this.composer.addPass(new OutputPass());
 
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
@@ -206,7 +216,9 @@ export class Stage {
     this.scene.fog = new THREE.Fog(theme.horizon, this.fogNear, this.fogFar);
     this.th = theme;
     this.fx.uniforms.grade.value = theme.grade ?? 0;
-    this.fx.uniforms.lift.value = 0.34; // levanta as sombras: o labirinto vê-se mesmo nos mundos noturnos
+    this.fx.uniforms.lift.value = 0;
+    // tom das sombras: o céu do mundo, muito escuro (o labirinto lê-se sem ficar leitoso)
+    { const sh = this.fx.uniforms.shade.value as THREE.Color; sh.set(theme.mid).convertLinearToSRGB(); sh.multiplyScalar(0.055 / Math.max(0.05, sh.r, sh.g, sh.b)); }
     this.renderer.toneMappingExposure = theme.expo ?? 1.4;
 
     // luzes: sol-chave frontal-esquerda, contra-luz no horizonte
@@ -292,7 +304,7 @@ export class Stage {
     this.scene.background = night; this.scene.fog = new THREE.Fog(night, 20, 40);
     this.showActors(false);
     const u = this.fx.uniforms;
-    u.grade.value = 0; u.lift.value = 0.12; u.danger.value = 0; u.dim.value = 0; u.low.value = 0; u.flash.value = 0; u.warp.value = 0; u.tilt.value = 0;
+    u.grade.value = 0; u.lift.value = 0.12; u.danger.value = 0; u.dim.value = 0; u.low.value = 0; u.flash.value = 0; u.warp.value = 0;
     this.renderer.toneMappingExposure = 1.25;
     this.camera.fov = 52; this.camera.updateProjectionMatrix();
     this.weather.visible = false; this.mist.group.visible = false;
@@ -638,7 +650,6 @@ export class Stage {
     this.sync(true);
     if (mode === 'title') this.placeCamera(0, true);
     this.sun.castShadow = mode !== 'title' && this.quality < 2;
-    this.fx.uniforms.tilt.value = mode === 'title' || this.quality >= 2 ? 0 : 0.12;
     this.weather.visible = mode !== 'title' && this.quality < 3 && !this.concert;
     this.mist.group.visible = mode !== 'title' && !this.concert;
     if (!this.raf) { this.last = performance.now(); this.loop(); }
@@ -680,7 +691,7 @@ export class Stage {
     this.slow = 0; this.quality++;
     const dpr = window.devicePixelRatio || 1;
     if (this.quality === 1) this.renderer.setPixelRatio(Math.min(dpr, 1.5));
-    else if (this.quality === 2) { this.renderer.setPixelRatio(Math.min(dpr, 1.25)); this.bloom.enabled = false; this.sun.castShadow = false; this.fx.uniforms.tilt.value = 0; }
+    else if (this.quality === 2) { this.renderer.setPixelRatio(Math.min(dpr, 1.25)); this.bloom.enabled = false; this.sun.castShadow = false; }
     else { this.renderer.setPixelRatio(1); this.weather.visible = false; }
     this.composer.setPixelRatio(this.renderer.getPixelRatio());
     this.sync(true);
@@ -697,8 +708,10 @@ export class Stage {
     this.fx.uniforms.time.value = (this.t * 37) % 100;
     this.sync();
     this.step(dt);
-    this.composer.render();
+    this.render();
   };
+  /** Desenha uma imagem (o último passo faz a revelação: exposição, tom, cor e contraste). */
+  render() { this.fx.uniforms.expo.value = this.renderer.toneMappingExposure; this.fx.uniforms.punch.value = this.maze ? 1 : 0; this.composer.render(); }
 
   private worldPlayer(out: THREE.Vector3) {
     return this.island!.gridPos(this.player.x, this.player.y, out);
@@ -851,7 +864,7 @@ export class Stage {
     (this.uli.userData.shadow as THREE.Mesh).position.y = 0.012 + down * riding;
     const mark = this.uli.userData.mark as THREE.Mesh;
     mark.position.y = 0.02 + down * riding; mark.scale.setScalar(1 + 0.4 * riding);
-    this.lamp.position.set(wp.x, 1.4, wp.z);
+    this.lamp.position.set(wp.x, 1.4 + 0.5 * this.dark, wp.z);
 
     // Espadas: deslizam até à nova casa, viram-se para onde vão
     let danger = 0;
@@ -885,6 +898,9 @@ export class Stage {
     if (Math.abs(this.camera.fov - fov) > 0.01) { this.camera.fov = fov; this.camera.updateProjectionMatrix(); }
     I.pulse(this.pulseCur);
 
+    // luz viva: o Uli, a saída e as chamas mais próximas iluminam chão e paredes
+    this.lightFires(wp);
+
     // roses e portal
     for (const [i, r] of this.roses) {
       const b = r.userData.body as THREE.Group;
@@ -911,16 +927,16 @@ export class Stage {
     this.dark += (this.darkTarget - this.dark) * (1 - Math.exp(-dt * 3));
     const d = this.dark;
     const T = this.th;
-    this.sun.intensity = (T.sunI ?? 2.4) * (1 - 0.55 * d); this.rim.intensity = (T.rimI ?? 1.4) * (1 - 0.45 * d); this.hemi.intensity = (T.hemiI ?? 1.05) * 1.3 * (1 - 0.35 * d) + 0.18 * d;
-    this.scene.environmentIntensity = 0.9 * (1 - 0.5 * d) + 0.15 * d;
+    this.sun.intensity = (T.sunI ?? 2.4) * 1.45 * (1 - 0.55 * d); this.rim.intensity = (T.rimI ?? 1.4) * (1 - 0.45 * d); this.hemi.intensity = (T.hemiI ?? 1.05) * 0.78 * (1 - 0.35 * d) + 0.18 * d;
+    this.scene.environmentIntensity = 0.62 * (1 - 0.5 * d) + 0.15 * d;
     this.scenery.setDark(d);
-    this.lamp.intensity = ((T.lampI ?? 0.5) + d * 7.5) * (0.45 + 0.55 * this.lifeCur);
-    this.lamp.decay = 1.25;
+    this.lamp.intensity = ((T.lampI ?? 0.5) * (1 - 0.35 * d) + d * (T.kind === 'angelico' ? 1.6 : 3.1)) * (0.45 + 0.55 * this.lifeCur);
+    this.lamp.color.setRGB(1, 0.8 - 0.14 * d, 0.55 - 0.25 * d); this.lamp.decay = 1.25;
     this.lamp.distance = (T.lampD ?? 3) + (this.darkR * 2.6) * d + 2 * (1 - d);
     this.scenery.skyMat.uniforms.dark.value = 1 - 0.5 * d;
     (this.scene.fog as THREE.Fog).near = this.fogNear * (1 - d) + 12 * d;
     (this.scene.fog as THREE.Fog).far = this.fogFar * (1 - d) + 80 * d;
-    (this.scene.fog as THREE.Fog).color.copy(this.fogBase).multiplyScalar(1 - 0.72 * d);
+    (this.scene.fog as THREE.Fog).color.copy(this.fogBase).multiplyScalar(1 - (T.kind === 'angelico' ? 0.6 : 0.87) * d);
 
     // Chama Viva: o halo segue o Uli no ecrã
     this.camera.updateMatrixWorld();
@@ -954,6 +970,17 @@ export class Stage {
       (p.m.material as THREE.MeshBasicMaterial).opacity = Math.max(0, p.life);
       if (p.life <= 0) { this.scene.remove(p.m); disposeTree(p.m); this.parts.splice(i, 1); }
     }
+  }
+
+  private fireC = { uli: new THREE.Color(1, 0.42, 0.12), rose: new THREE.Color(1, 0.38, 0.1), exit: new THREE.Color(0.62, 0.22, 1), warm: new THREE.Color(1, 0.7, 0.32) };
+  private lightFires(wp: THREE.Vector3) {
+    const t = this.t, fl = (k: number) => 0.9 + 0.07 * Math.sin(t * 9.1 + k * 2.3) + 0.05 * Math.sin(t * 15.7 + k);
+    setFire(0, wp.x, 0.75, wp.z, this.uli.visible && !this.dying ? (0.75 + 1.05 * this.lifeCur) * fl(0) : 0, this.fireC.uli);
+    setFire(1, this.portal.position.x, 0.8, this.portal.position.z, 1.7 + 0.15 * Math.sin(t * 1.6), this.planet ? this.fireC.warm : this.fireC.exit);
+    let near = [...this.roses.values()];
+    if (near.length > FIRES - 2) near = near.sort((a, b) => a.position.distanceToSquared(wp) - b.position.distanceToSquared(wp)).slice(0, FIRES - 2);
+    near.forEach((r, i) => setFire(i + 2, r.position.x, 0.8 + r.position.y, r.position.z, 1.6 * fl(i + 3), this.fireC.rose));
+    clearFires(near.length + 2);
   }
 
   /** Mostra o mapa para um nível de título (sem lógica de jogo). */

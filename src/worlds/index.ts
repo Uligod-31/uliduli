@@ -304,7 +304,7 @@ const relogio: WorldDef = {
   tagline: 'Engrenagens, latão e um tique-taque que decide as paredes.',
   rule: 'As paredes seguem o tempo: mudam depressa. Autómatos vigiam as ruas.',
   pal: mkPal(0x1f1710, 0x7a6a48, 0x8a6a2f, 0xffb347), ready: true, guardStyle: 5, weather: 'dust',
-  look: { wall: 'brass', floor: 'brass', decor: 'clock' },
+  look: { wall: 'brass', floor: 'metal', decor: 'clock' },
   preview: { mask: 'rect', cols: 8, rows: 8, seed: 24 },
   levels: [
     lv('Ponteiros', 7, 9, 'rect', 401, {}, [

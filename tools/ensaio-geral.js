@@ -20,7 +20,7 @@ window.__fugas = async (times = 4, ids = ready.map((w) => w.id)) => {
   const R = __stage.renderer, mem = () => [R.info.memory.textures, R.info.memory.geometries];
   for (const id of ids) {
     const seen = [];
-    for (let i = 0; i < times; i++) { await go('Game', { world: id, level: 6, skipIntro: true }); __stage.composer.render(); seen.push(mem()); }
+    for (let i = 0; i < times; i++) { await go('Game', { world: id, level: 6, skipIntro: true }); __stage.render(); seen.push(mem()); }
     const [a, b] = [seen[1], seen[times - 1]];
     __res.push({ id, texturas: b[0] - a[0], geometrias: b[1] - a[1], total: b });
   }

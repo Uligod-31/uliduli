@@ -7,7 +7,7 @@ import { brandAt } from '../core/theme';
 import { buildPortrait } from './characters3d';
 import { makeGuard, makeUli, animateFlame } from './nightmare';
 import { makeFlame } from './actors';
-import { glowSprite, hdr } from './common';
+import { glowSprite, hdr, SpotMaterial } from './common';
 
 /** «full»: o ecrã é do palco; «top»: o palco sobe para dar lugar a um cartão em baixo. */
 export type ConcertFrame = 'full' | 'top';
@@ -71,7 +71,7 @@ export class Concert {
   private crowd: { g: THREE.Group; ph: number; y: number }[] = [];
   private bars: THREE.InstancedMesh;
   private levels = new Float32Array(28);
-  private spots: { pivot: THREE.Group; mat: THREE.MeshBasicMaterial; i: number }[] = [];
+  private spots: { pivot: THREE.Group; mat: SpotMaterial; i: number }[] = [];
   private lights: THREE.PointLight[] = [];
   private floorRing: THREE.MeshBasicMaterial;
   private confetti: THREE.InstancedMesh;
@@ -176,7 +176,7 @@ export class Concert {
     for (const [x, y, z] of [[-3.4, 3.4, 1.4], [3.4, 3.4, 1.4], [0, 3.8, -3.4]]) { const l = new THREE.PointLight(brandAt(0.5), 10, 14, 1.6); l.position.set(x, y, z); G.add(l); this.lights.push(l); }
     const beam = new THREE.CylinderGeometry(0.05, 0.75, 7.5, 24, 1, true).translate(0, -3.75, 0);
     for (let i = 0; i < 6; i++) {
-      const mat = new THREE.MeshBasicMaterial({ color: brandAt(i / 5), transparent: true, opacity: 0.08, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, fog: false });
+      const mat = new SpotMaterial(brandAt(i / 5));
       const pivot = new THREE.Group(); pivot.position.set((i - 2.5) * 1.55, 6.6, -2.4 + (i % 2) * 0.8);
       pivot.add(mesh(beam, mat), glowSprite(brandAt(i / 5), 0.8, 0.8));
       G.add(pivot); this.spots.push({ pivot, mat, i });
@@ -272,8 +272,8 @@ export class Concert {
     for (const s of this.spots) {
       s.pivot.rotation.z = Math.sin(t * (0.9 + s.i * 0.07) + s.i * 1.9) * 0.5;
       s.pivot.rotation.x = -0.25 + Math.sin(t * 0.7 + s.i) * 0.2;
-      s.mat.color.set(col(s.i));
-      s.mat.opacity = 0.035 + 0.12 * ((s.i + this.beatN) % 2 ? kick : snare);
+      s.mat.tint.set(col(s.i));
+      s.mat.strength = 0.06 + 0.2 * ((s.i + this.beatN) % 2 ? kick : snare);
     }
     this.lights.forEach((l, i) => { l.color.set(col(i * 2)); l.intensity = 7 + 22 * (i === 2 ? snare : kick); });
     this.floorRing.color.copy(hdr(col(1), 1 + 1.4 * kick));

@@ -46,12 +46,11 @@ export function hedgeTexture(): THREE.CanvasTexture {
 let _glow: THREE.CanvasTexture | undefined;
 export function glowTexture(): THREE.CanvasTexture {
   if (_glow) return _glow;
-  const c = canvas(128), g = c.getContext('2d')!;
-  const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-  gr.addColorStop(0, 'rgba(255,255,255,1)');
-  gr.addColorStop(0.25, 'rgba(255,255,255,0.55)');
-  gr.addColorStop(1, 'rgba(255,255,255,0)');
-  g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+  const c = canvas(256), g = c.getContext('2d')!;
+  const gr = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+  // queda como a de uma luz verdadeira: núcleo vivo e cauda longa (em linha reta parecia um disco)
+  for (let i = 0; i <= 24; i++) { const r = i / 24, a = Math.max(0, (1 / (1 + 11 * r * r) - 1 / 12) / (1 - 1 / 12)) * (1 - r * r * 0.5); gr.addColorStop(r, `rgba(255,255,255,${a.toFixed(4)})`); }
+  g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
   _glow = new THREE.CanvasTexture(c);
   return _glow;
 }
@@ -62,6 +61,32 @@ export function glowSprite(color: number, size: number, opacity = 1): THREE.Spri
   const s = new THREE.Sprite(m);
   s.scale.setScalar(size);
   return s;
+}
+
+/** Foco de palco: denso ao centro, desfeito nas bordas e no fundo; some perto da câmara para nunca lavar a imagem. */
+export class SpotMaterial extends THREE.ShaderMaterial {
+  readonly tint: THREE.Color;
+  constructor(color: THREE.ColorRepresentation, k = 1) {
+    const tint = new THREE.Color(color).multiplyScalar(k);
+    super({
+      transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false, toneMapped: false,
+      uniforms: { tint: { value: tint }, a: { value: 0.1 } },
+      vertexShader: 'varying vec3 vN; varying vec3 vP; varying float vY; void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalMatrix * normal; vP = mv.xyz; vY = uv.y; gl_Position = projectionMatrix * mv; }',
+      fragmentShader: 'uniform vec3 tint; uniform float a; varying vec3 vN; varying vec3 vP; varying float vY; void main(){ float f = abs(dot(normalize(vN), normalize(vP))); gl_FragColor = vec4(tint, a * 1.9 * f * f * smoothstep(0.0, 0.55, vY) * smoothstep(1.5, 7.0, -vP.z)); }',
+    });
+    this.tint = tint;
+  }
+  set strength(v: number) { this.uniforms.a.value = v; }
+}
+
+let _beam: THREE.CanvasTexture | undefined;
+/** Feixe de luz que se desfaz para cima (sem isto acabava num corte de cilindro). */
+export function beamTexture(): THREE.CanvasTexture {
+  if (_beam) return _beam;
+  const c = canvas(4, 128), g = c.getContext('2d')!, gr = g.createLinearGradient(0, 0, 0, 128);
+  gr.addColorStop(0, '#000'); gr.addColorStop(0.45, '#3a3a3a'); gr.addColorStop(1, '#fff');
+  g.fillStyle = gr; g.fillRect(0, 0, 4, 128);
+  return (_beam = new THREE.CanvasTexture(c));
 }
 
 /** Cor "HDR" para o bloom (valores > 1 brilham). */

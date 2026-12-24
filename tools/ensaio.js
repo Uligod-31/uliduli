@@ -5,7 +5,7 @@ window.__shot = async () => {
   const g0 = window.__game, st = window.__stage;
   const c = document.createElement('canvas'); c.width = 720; c.height = 1280;
   const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 720, 1280);
-  if (st.mode !== 'off') { st.sync(true); st.step(0.016); st.composer.render(); g.drawImage(st.el, 0, 0, 720, 1280); }
+  if (st.mode !== 'off') { st.sync(true); st.step(0.016); st.render(); g.drawImage(st.el, 0, 0, 720, 1280); }
   window.__t = Math.max(window.__t || 0, performance.now()) + 16; g0.loop.step(window.__t);
   g.drawImage(document.querySelector('#game canvas'), 0, 0, 720, 1280);
   let o = document.getElementById('__o');

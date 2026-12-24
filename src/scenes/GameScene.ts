@@ -243,10 +243,10 @@ export class GameScene extends Phaser.Scene {
   private buildHud() {
     const { wd, def } = this;
     const top = this.add.graphics().setDepth(29);
-    top.fillGradientStyle(0x0a0b10, 0x0a0b10, 0x0a0b10, 0x0a0b10, 0.62, 0.62, 0, 0);
-    top.fillRect(0, 0, W, 230);
+    top.fillGradientStyle(0x0a0b10, 0x0a0b10, 0x0a0b10, 0x0a0b10, 0.8, 0.8, 0, 0);
+    top.fillRect(0, 0, W, 330);
     const bot = this.add.graphics().setDepth(29);
-    bot.fillGradientStyle(0x0a0b10, 0x0a0b10, 0x0a0b10, 0x0a0b10, 0, 0, 0.5, 0.5);
+    bot.fillGradientStyle(0x0a0b10, 0x0a0b10, 0x0a0b10, 0x0a0b10, 0, 0, 0.42, 0.42);
     bot.fillRect(0, H - 420, W, 420);
 
     this.add.text(W / 2, 54, wd.name.toUpperCase(), { fontFamily: FONT, fontSize: '22px', color: toHex(lighten(wd.pal.accent, 0.35)), fontStyle: 'bold' }).setOrigin(0.5).setDepth(30).setStyle({ letterSpacing: 5 } as any);

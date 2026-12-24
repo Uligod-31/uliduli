@@ -37,7 +37,7 @@ function tex(c: HTMLCanvasElement, srgb: boolean, repeat = true): THREE.CanvasTe
 }
 
 function blob(g: CanvasRenderingContext2D, x: number, y: number, r: number, rgba: string) {
-  const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, rgba); gr.addColorStop(1, 'rgba(0,0,0,0)');
+  const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, rgba); gr.addColorStop(1, rgba.replace(/,\s*[\d.]+\)$/, ',0)'));
   g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 6.28); g.fill();
 }
 

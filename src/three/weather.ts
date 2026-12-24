@@ -45,7 +45,7 @@ export class Weather {
           vec2 c = gl_PointCoord - 0.5;
           float a;
           if (page > 0.5) { float s = sin(vRot), k = cos(vRot); c = vec2(k * c.x - s * c.y, s * c.x + k * c.y); a = step(abs(c.x), 0.26) * step(abs(c.y), 0.34); a *= 0.85; }
-          else a = smoothstep(0.5, 0.34, length(c));
+          else { float r = max(0.0, 1.0 - length(c) * 2.0); a = r * (0.45 + 0.55 * r); }
           gl_FragColor = vec4(col, a * vA);
         }`,
     });
@@ -79,7 +79,7 @@ export class Mist {
   constructor(n = 22) {
     const map = glowTexture();
     for (let i = 0; i < n; i++) {
-      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, color: 0x889aa8, transparent: true, opacity: 0, depthWrite: false, fog: false }));
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, color: 0x889aa8, transparent: true, opacity: 0, depthWrite: false, depthTest: false, fog: false }));
       const sc = 4 + Math.random() * 6; s.scale.set(sc * 1.8, sc * 0.55, 1);
       this.group.add(s);
       this.sprites.push({ s, ox: (Math.random() - 0.5) * 22, oz: (Math.random() - 0.5) * 22, ph: Math.random() * 6.28, base: 0.55 + Math.random() * 0.45, sp: 0.15 + Math.random() * 0.25 });
@@ -95,7 +95,7 @@ export class Mist {
       const x = center.x + ((k.ox + t * k.sp * 1.4 + 11) % 22) - 11, z = center.z + k.oz + Math.sin(t * 0.2 + k.ph) * 1.6;
       k.s.position.set(x, 0.25 + 0.35 * Math.sin(t * 0.3 + k.ph), z);
       const edge = 1 - Math.min(1, Math.abs(x - center.x) / 11);
-      k.s.material.opacity = k.base * (0.05 + 0.2 * density) * edge;
+      k.s.material.opacity = k.base * (0.015 + 0.1 * density) * edge;
     }
   }
 }

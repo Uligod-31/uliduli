@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { brandAt } from '../core/theme';
-import { glowSprite, hdr } from './common';
+import { beamTexture, glowSprite, glowTexture, hdr } from './common';
 
 /**
  * Uli, rebelde: jaqueta de cabedal preta com neon, crista em gradiente, visor escuro, brinco e botas pesadas.
@@ -292,7 +292,7 @@ export function makeFlame(_accent: number): THREE.Group {
   // anel de brasa no chão e coluna de luz ténue: vê-se ao longe
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.24, 0.34, 40), new THREE.MeshBasicMaterial({ color: hdr(0xff7a1a, 1.6), transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
   ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03;
-  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.2, 1.5, 14, 1, true), new THREE.MeshBasicMaterial({ color: hdr(0xff8a2a, 1.0), transparent: true, opacity: 0.1, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.2, 1.5, 14, 1, true), new THREE.MeshBasicMaterial({ map: beamTexture(), color: hdr(0xff8a2a, 1.0), transparent: true, opacity: 0.13, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
   beam.position.y = 0.78;
   root.add(g, ring, beam);
   root.userData = { body: g, flame: body, eyes, lids };
@@ -313,10 +313,10 @@ export function makePortal(): THREE.Group {
   }
   const beam = new THREE.Mesh(
     new THREE.CylinderGeometry(0.2, 0.34, 3.2, 24, 1, true),
-    new THREE.MeshBasicMaterial({ color: hdr(0xa46bff, 1.1), transparent: true, opacity: 0.12, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }),
+    new THREE.MeshBasicMaterial({ map: beamTexture(), color: hdr(0xa46bff, 1.1), transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }),
   );
   beam.position.y = 1.6;
-  const base = new THREE.Mesh(new THREE.CircleGeometry(0.46, 40), new THREE.MeshBasicMaterial({ color: hdr(0xe02bc0, 1.6), transparent: true, opacity: 0.55, toneMapped: false, depthWrite: false }));
+  const base = new THREE.Mesh(new THREE.CircleGeometry(0.49, 40), new THREE.MeshBasicMaterial({ map: glowTexture(), color: hdr(0xe02bc0, 1.6), transparent: true, opacity: 0.95, toneMapped: false, depthWrite: false }));
   base.rotation.x = -Math.PI / 2; base.position.y = 0.02;
   const halo = glowSprite(0xa46bff, 2.2, 0.6); halo.position.y = 0.62;
   root.add(beam, base, halo);

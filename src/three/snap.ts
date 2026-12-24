@@ -8,6 +8,7 @@ import { WorldDef } from '../worlds';
 import { CharKind, CHAR_COLORS } from '../art/characters';
 import { buildIsland } from './island';
 import { themeFor } from './scenery';
+import { clearFires } from './firelight';
 import { Trail } from './actors';
 import { buildPortrait } from './characters3d';
 import { disposeTree, glowTexture } from './common';
@@ -63,6 +64,7 @@ class Snap {
     gg.fillStyle = gr; gg.fillRect(0, 0, 4, 256);
     const bg = new THREE.CanvasTexture(bgc); bg.colorSpace = THREE.SRGBColorSpace;
     scene.background = bg;
+    clearFires(); // a luz das chamas do último nível não entra na fotografia
     const isl = buildIsland(m, wd.pal, seed, !!wd.planet, wd.look);
     scene.add(isl.group);
     scene.add(new THREE.HemisphereLight(theme.mid, theme.ground, 1.2));
