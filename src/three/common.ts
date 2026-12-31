@@ -21,28 +21,6 @@ function canvas(w: number, h = w) {
   return c;
 }
 
-let _hedge: THREE.CanvasTexture | undefined;
-/** Textura de folhagem em tons de cinzento (a cor vem do material). */
-export function hedgeTexture(): THREE.CanvasTexture {
-  if (_hedge) return _hedge;
-  const c = canvas(256), g = c.getContext('2d')!;
-  g.fillStyle = '#9a9a9a'; g.fillRect(0, 0, 256, 256);
-  let s = 12345;
-  const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-  for (let i = 0; i < 1400; i++) {
-    const v = 90 + Math.floor(r() * 150);
-    g.fillStyle = `rgba(${v},${v},${v},0.55)`;
-    g.beginPath();
-    g.ellipse(r() * 256, r() * 256, 3 + r() * 9, 2 + r() * 5, r() * 3.14, 0, 6.28);
-    g.fill();
-  }
-  _hedge = new THREE.CanvasTexture(c);
-  _hedge.wrapS = _hedge.wrapT = THREE.RepeatWrapping;
-  _hedge.repeat.set(2, 1);
-  _hedge.colorSpace = THREE.SRGBColorSpace;
-  return _hedge;
-}
-
 let _glow: THREE.CanvasTexture | undefined;
 export function glowTexture(): THREE.CanvasTexture {
   if (_glow) return _glow;

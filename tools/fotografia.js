@@ -115,3 +115,17 @@ window.__salpicos = async (name, list) => {
   }
   await fetch('http://127.0.0.1:5199/' + name + '.jpg', { method: 'POST', body: sheet.toDataURL('image/jpeg', 0.92) }).catch(() => 0);
 };
+/** de perto, câmara baixa, a meio do labirinto: mostra repetições de textura, costuras e arestas. lista de [mundo, nível] */
+window.__perto = async (name, list, o = {}) => {
+  const W = 480, H = 560, cols = Math.min(3, list.length), sheet = document.createElement('canvas'); sheet.width = W * cols; sheet.height = H * Math.ceil(list.length / cols); const g = sheet.getContext('2d');
+  for (let k = 0; k < list.length; k++) {
+    const [w, level] = list[k];
+    await start({ world: w, level, skipIntro: true }, 40);
+    const st = __stage; st.introT = 1; st.renderer.setPixelRatio(2); st.composer.setPixelRatio(2); st.sync(true); st.vw.zoom = o.zoom ?? 0.72; st.vw.pitch = o.pitch ?? -0.12;
+    st.vw.px = -st.uli.position.x * 0.8; st.vw.pz = -st.uli.position.z * 0.8;
+    for (let i = 0; i < 26; i++) st.step(0.05); st.render();
+    const c = st.el, s = c.width, x = (k % cols) * W, y = ((k / cols) | 0) * H; g.drawImage(c, 0, (c.height - s * H / W) * 0.45, s, s * H / W, x, y, W, H);
+    g.fillStyle = '#fff'; g.font = '18px sans-serif'; g.fillText(w + ' ' + (level + 1), x + 8, y + 22);
+  }
+  await fetch('http://127.0.0.1:5199/' + name + '.jpg', { method: 'POST', body: sheet.toDataURL('image/jpeg', 0.92) }).catch(() => 0);
+};

@@ -7,6 +7,8 @@ import {
   progressOf, starCount, sealOpen, mirrorBit, traceBeam, SMALL, GIANT,
 } from '../core/rules';
 import { NOISE } from './mechfx';
+import { litByFire } from './firelight';
+import { stuff } from './sculpt';
 import { FOAM, Spray, shores } from './spray';
 import { mulberry32 } from '../core/rng';
 import { glowSprite, hdr, own } from './common';
@@ -25,7 +27,9 @@ const H = 0.54, BEAM_Y = 0.88;
 export const PAIR = [0x5b92ff, 0xff4fd8, 0xffc457];
 const STARS = [0xffd45a, 0x7ad8ff];
 
-const std = (color: number, emissive: number, k = 0.4, rough = 0.7, metal = 0.1) => new THREE.MeshStandardMaterial({ color, emissive: new THREE.Color(emissive), emissiveIntensity: k, roughness: rough, metalness: metal });
+/** Matéria dos objetos das regras: com textura e luz das chamas como o resto do mundo (metal, madeira ou pedra conforme o que é). */
+const std = (color: number, emissive: number, k = 0.4, rough = 0.7, metal = 0.1) =>
+  litByFire(stuff(metal > 0.3 ? 'metal' : rough >= 0.88 ? 'bark' : 'skin', color, { vertexColors: false, emissive: new THREE.Color(emissive), emissiveIntensity: k * 0.8, roughness: rough, metalness: metal }), undefined, undefined, { gloss: metal > 0.3 ? 0.6 : rough < 0.6 ? 0.35 : 0.1 });
 const neon = (color: number, k = 1.8, opacity = 1) => new THREE.MeshBasicMaterial({ color: hdr(color, k), toneMapped: false, transparent: opacity < 1, opacity, depthWrite: opacity >= 1 });
 const mesh = (g: THREE.BufferGeometry, m: THREE.Material, x = 0, y = 0, z = 0, shadow = true) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = shadow; return o; };
 const ringMesh = (a: number, b: number, color: number, k = 1.8, opacity = 0.85) => { const r = mesh(new THREE.RingGeometry(a, b, 40).rotateX(-Math.PI / 2), neon(color, k, opacity), 0, 0.03, 0, false); r.renderOrder = 2; return r; };
@@ -199,7 +203,7 @@ export function buildRuleFx(m: Maze, cellPos: CellPos): RuleFx {
       beasts.push({ it, a, root: r });
       const ph = rng() * 6; anims.push((_d, t) => a.animate(t + ph, 0));
     }
-    const stone = std(0x8d8272, 0x3a2f22, 0.45, 0.95), crack = neon(0xffb45a, 1.8), wood = std(0x9a5a22, 0x4a2206, 0.65, 0.9), leafM = std(0xffa22e, 0xb04a00, 0.75), rope = neon(0xffd27a, 1.25);
+    const stone = std(0x8d8272, 0x3a2f22, 0.45, 0.86), crack = neon(0xffb45a, 1.8), wood = std(0x9a5a22, 0x4a2206, 0.65, 0.9), leafM = std(0xffa22e, 0xb04a00, 0.75), rope = neon(0xffd27a, 1.25);
     for (const g of m.gates!) {
       const root = gateBase(g), parts: { o: THREE.Object3D; v: THREE.Vector3; home: THREE.Vector3 }[] = [];
       if (g.kind === 'rock') {

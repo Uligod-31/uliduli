@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Cover, WALL_COVER, coverColor, coverGlow, coverNormal, coverRough, grain, turnUv } from './cover';
 
 // Luz viva: cada chama, a saída e o próprio Uli iluminam o chão e as paredes à volta.
 // São luzes leves, somadas dentro do material (sem luzes do Three.js, que encareciam todos os objetos da cena).
@@ -16,24 +17,27 @@ export function clearFires(from = 0) { for (let i = from; i < FIRES; i++) pos[i]
 
 export interface Contact { map: THREE.Texture; cols: number; rows: number }
 
-/** Como cada matéria responde às chamas: `gloss` reflexo, `tight` afiado, `glow` luz que atravessa (gelo, nuvem), `wet` água nas fendas. */
-export interface Matter { gloss?: number; tight?: boolean; glow?: number; wet?: number }
+/** Como cada matéria responde às chamas: `gloss` reflexo, `tight` afiado, `glow` luz que atravessa (gelo, nuvem), `wet` água nas fendas,
+ * `iris` cores que mudam com o olhar (tinta, madrepérola), `crown` luz própria a escorrer do topo, `cover` matéria que assenta por cima, `turn` lajes viradas. */
+export interface Matter { gloss?: number; tight?: boolean; glow?: number; wet?: number; iris?: number; crown?: boolean; cover?: Cover; turn?: 'eight' | 'half' | number }
 export const MATTER: Record<string, Matter> = {
   // paredes
-  ice: { gloss: 0.55, tight: true, glow: 0.5 }, cloud: { glow: 0.45, gloss: 0.12 }, brass: { gloss: 0.9 }, mandala: { gloss: 0.5 }, hull: { gloss: 0.55 }, circuit: { gloss: 0.6, tight: true },
-  amp: { gloss: 0.25 }, obsidian: { gloss: 0.7, tight: true }, ink: { gloss: 0.6, tight: true, wet: 0.4 }, runes: { gloss: 0.35, wet: 0.45 }, astral: { gloss: 0.4 }, shelves: { gloss: 0.15 },
+  ice: { gloss: 0.55, tight: true, glow: 0.5 }, cloud: { glow: 0.45, gloss: 0.12, iris: 0.05 }, brass: { gloss: 0.9 }, mandala: { gloss: 0.5 }, hull: { gloss: 0.55 }, circuit: { gloss: 0.6, tight: true },
+  amp: { gloss: 0.25 }, obsidian: { gloss: 0.7, tight: true }, ink: { gloss: 0.6, tight: true, wet: 0.4, iris: 0.16 }, runes: { gloss: 0.35, wet: 0.45 }, astral: { gloss: 0.4 }, shelves: { gloss: 0.15 },
   // chãos
-  metal: { gloss: 0.6 }, wet: { gloss: 0.7, tight: true }, planks: { gloss: 0.35, wet: 0.4 }, deck: { gloss: 0.5 }, pearl: { gloss: 0.45, tight: true }, stage: { gloss: 0.35 }, wood: { gloss: 0.2 }, grid: { gloss: 0.5, tight: true }, chart: { gloss: 0.3 }, mosaic: { gloss: 0.4 },
+  metal: { gloss: 0.6 }, wet: { gloss: 0.7, tight: true, iris: 0.1 }, planks: { gloss: 0.35, wet: 0.4 }, deck: { gloss: 0.5 }, pearl: { gloss: 0.45, tight: true, iris: 0.1 }, stage: { gloss: 0.35 }, wood: { gloss: 0.2 }, grid: { gloss: 0.5, tight: true }, chart: { gloss: 0.3 }, mosaic: { gloss: 0.4 },
 };
-export const matter = (mat: THREE.MeshStandardMaterial, kind: string) => litByFire(mat, undefined, undefined, MATTER[kind]);
+export const matter = (mat: THREE.MeshStandardMaterial, kind: string, more: Matter = {}) => litByFire(mat, undefined, undefined, { ...MATTER[kind], cover: WALL_COVER[kind], ...more });
 
 /** Junta a luz viva a um material normal; no chão, também a sombra de contacto junto às paredes; nos guardas, um contorno de luz. */
 export function litByFire(mat: THREE.MeshStandardMaterial, contact?: Contact, rim?: THREE.Color, K?: Matter) {
-  const gl = K?.gloss ?? 0, wrap = K?.glow ?? 0, f = (v: number) => v.toFixed(3);
+  const gl = K?.gloss ?? 0, wrap = K?.glow ?? 0, f = (v: number) => v.toFixed(3), C = K?.cover, T = K?.turn && turnUv(K.turn);
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U);
     if (contact) { s.uniforms.uAo = { value: contact.map }; s.uniforms.uAoS = { value: new THREE.Vector2(1 / contact.cols, 1 / contact.rows) }; }
     if (rim) s.uniforms.uRim = { value: rim };
+    if (C) s.uniforms.uGrain = { value: grain() };
+    if (T) s.vertexShader = s.vertexShader.replace('void main() {', `${T.fn}\nvoid main() {`).replace('#include <uv_vertex>', `#include <uv_vertex>\n${T.run}`);
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vFw; varying vec3 vFl;')
       .replace('#include <project_vertex>', `#include <project_vertex>
@@ -45,11 +49,18 @@ export function litByFire(mat: THREE.MeshStandardMaterial, contact?: Contact, ri
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
         varying vec3 vFw; varying vec3 vFl; uniform vec4 uFire[${FIRES}]; uniform vec3 uFireC[${FIRES}]; ${rim ? 'uniform vec3 uRim;' : ''}
-        ${contact ? 'uniform sampler2D uAo; uniform vec2 uAoS;' : ''}`)
+        ${contact ? 'uniform sampler2D uAo; uniform vec2 uAoS;' : ''} ${C ? 'uniform sampler2D uGrain;' : ''}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-        ${contact ? 'diffuseColor.rgb *= vFl.y > -0.04 ? texture2D(uAo, vec2(vFl.x * uAoS.x + 0.5, 0.5 - vFl.z * uAoS.y)).r : mix(0.28, 0.8, smoothstep(-0.45, -0.04, vFl.y));' : ''}`)
+        ${contact ? 'float cao = texture2D(uAo, vec2(vFl.x * uAoS.x + 0.5, 0.5 - vFl.z * uAoS.y)).r;' : ''}
+        ${C ? coverColor(C, !!contact) : ''}
+        ${contact ? 'diffuseColor.rgb *= vFl.y > -0.04 ? cao : mix(0.28, 0.8, smoothstep(-0.45, -0.04, vFl.y));' : ''}`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${C ? coverNormal(C) : ''}`)
+      .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>\n${C ? 'metalnessFactor *= 1.0 - cw;' : ''}`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${C ? coverGlow(C) : ''}
+        ${K?.crown ? 'totalEmissiveRadiance *= 0.18 + 0.95 * pow(vColor.r, 4.0);' : ''}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-        ${K?.wet ? `roughnessFactor = mix(roughnessFactor * ${f(1 - K.wet)}, roughnessFactor, smoothstep(0.02, 0.2, dot(diffuseColor.rgb, vec3(0.333))));` : ''}`)
+        ${K?.wet ? `roughnessFactor = mix(roughnessFactor * ${f(1 - K.wet)}, roughnessFactor, smoothstep(0.02, 0.2, dot(diffuseColor.rgb, vec3(0.333))));` : ''}
+        ${C ? coverRough(C) : ''}`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
         {
           vec3 fn = inverseTransformDirection(normal, viewMatrix), fire = vec3(0.0);${gl ? ' vec3 shine = vec3(0.0), fr = inverseTransformDirection(reflect(-geometryViewDir, normal), viewMatrix);' : ''}
@@ -63,6 +74,7 @@ export function litByFire(mat: THREE.MeshStandardMaterial, contact?: Contact, ri
           }
           reflectedLight.directDiffuse += fire * material.diffuseColor;
           ${gl ? `reflectedLight.directSpecular += shine * (${f(gl * 0.35)} + diffuseColor.rgb * ${f(gl * 1.6)});` : ''}
+          ${K?.iris ? `{ float nv = saturate(dot(normal, geometryViewDir)); reflectedLight.directSpecular += (0.5 + 0.5 * cos(6.283 * (nv * 1.7 + vFl.x * 0.13 + vec3(0.0, 0.33, 0.67)))) * (1.0 - nv) * (1.0 - nv) * ${f(K.iris)}; }` : ''}
           ${wrap ? `{ float th = 1.0 - saturate(dot(normal, geometryViewDir)); reflectedLight.directDiffuse += diffuseColor.rgb * (0.12 + 0.6 * th * th) * ${f(wrap)}; }` : ''}
           ${rim ? 'reflectedLight.directSpecular += uRim * (0.12 + diffuseColor.rgb) * pow(1.0 - saturate(dot(normal, geometryViewDir)), 3.0) * 1.5;' : ''}
         }`);

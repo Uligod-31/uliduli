@@ -97,3 +97,61 @@ float shore(vec2 u, vec2 w, vec4 s, float t){
   float e = max(max(f.x, f.y), max(f.z, f.w));
   return e * smoothstep(0.32, 0.56, fbm(w * 13.0 - vec2(t * 0.4, t * 0.3)) + e * 0.42);
 }`;
+
+/** Centelhas e fumo do jogo inteiro num só desenho: riscos de luz que se alongam com a velocidade e arrefecem ao cair. */
+export class Sparks {
+  mesh: THREE.Points;
+  private readonly max = 420;
+  private p = new Float32Array(this.max * 3); private v = new Float32Array(this.max * 3); private c = new Float32Array(this.max * 3); private a = new Float32Array(this.max * 3);
+  private life = new Float32Array(this.max); private g = new Float32Array(this.max); private fade = new Float32Array(this.max);
+  private next = 0; private busy = 0;
+  private tint = new THREE.Color();
+
+  constructor() {
+    const geo = new THREE.BufferGeometry(), at = (n: string, d: Float32Array) => { const b = new THREE.BufferAttribute(d, 3); b.setUsage(THREE.DynamicDrawUsage); geo.setAttribute(n, b); };
+    at('position', this.p); at('aVel', this.v); at('aCol', this.c); at('aInfo', this.a);   // aInfo: vida, tamanho, fumo
+    this.mesh = new THREE.Points(geo, new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, fog: false, toneMapped: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+      uniforms: { px: sprayPx },
+      vertexShader: `attribute vec3 aVel, aCol, aInfo; uniform float px; varying vec3 vC; varying vec3 vI; varying vec3 vD;
+        void main(){
+          vec4 mv = modelViewMatrix * vec4(position, 1.0); vec3 vel = (modelViewMatrix * vec4(aVel, 0.0)).xyz; float sp = length(vel.xy);
+          float streak = aInfo.z > 0.5 ? 1.0 : 1.0 + min(sp * 0.42, 2.4);
+          vC = aCol; vI = aInfo; vD = vec3(sp > 0.01 ? vel.xy / sp : vec2(1.0, 0.0), streak);
+          float size = aInfo.y * (aInfo.z > 0.5 ? 1.0 + (1.0 - aInfo.x) * 2.2 : 0.35 + 0.65 * aInfo.x) * streak;
+          gl_Position = aInfo.x > 0.0 ? projectionMatrix * mv : vec4(2.0, 2.0, 2.0, 1.0);
+          gl_PointSize = clamp(px * 0.5 * projectionMatrix[1][1] * size / max(0.1, -mv.z), 1.0, 160.0);
+        }`,
+      fragmentShader: `varying vec3 vC; varying vec3 vI; varying vec3 vD;
+        void main(){
+          vec2 q = (gl_PointCoord - 0.5) * 2.0; q.y = -q.y;
+          if (vI.z > 0.5) { float r = length(q); float a = (1.0 - smoothstep(0.1, 1.0, r)) * vI.x * 0.6; gl_FragColor = vec4(vC * a, a); return; }
+          vec2 e = vec2(dot(q, vD.xy), dot(q, vec2(-vD.y, vD.x)) * vD.z); float r = length(e); if (r > 1.0) discard;
+          float halo = (1.0 - r) * (1.0 - r), core = 1.0 - smoothstep(0.0, 0.34, r), on = smoothstep(0.0, 0.25, vI.x);
+          vec3 hot = mix(vC, vec3(max(vC.r, max(vC.g, vC.b))), core * 0.65 * vI.x);     // coração branco enquanto está quente
+          gl_FragColor = vec4(hot * (halo * 0.55 + core * 1.1) * on, core * on * 0.8);
+        }`,
+    }));
+    this.mesh.frustumCulled = false; this.mesh.renderOrder = 6; this.mesh.visible = false;
+  }
+  /** `k` força da luz; `g` gravidade; `fade` rapidez com que se apaga; `smoke` desenha fumo em vez de centelha. */
+  emit(x: number, y: number, z: number, v: THREE.Vector3, color: number, k: number, size: number, g = 9, fade = 1.1, smoke = false) {
+    const i = this.next; this.next = (i + 1) % this.max; this.busy = this.max;
+    this.p.set([x, y, z], i * 3); this.v.set([v.x, v.y, v.z], i * 3);
+    const c = this.tint.set(color); this.c.set([c.r * k, c.g * k, c.b * k], i * 3);
+    this.a.set([1, size, smoke ? 1 : 0], i * 3); this.life[i] = 1; this.g[i] = g; this.fade[i] = fade;
+  }
+  update(dt: number) {
+    if (!this.busy) return;
+    let alive = 0; const { p, v, a, life } = this;
+    for (let i = 0; i < this.max; i++) {
+      if (life[i] <= 0) continue;
+      life[i] = Math.max(0, life[i] - dt * this.fade[i]); const j = i * 3;
+      v[j + 1] -= this.g[i] * dt; p[j] += v[j] * dt; p[j + 1] += v[j + 1] * dt; p[j + 2] += v[j + 2] * dt; a[j] = life[i];
+      if (life[i] > 0) alive++;
+    }
+    this.busy = alive; this.mesh.visible = alive > 0;
+    for (const n of ['position', 'aVel', 'aCol', 'aInfo']) (this.mesh.geometry.attributes[n] as THREE.BufferAttribute).needsUpdate = true;
+  }
+  clear() { this.life.fill(0); for (let i = 0; i < this.max; i++) this.a[i * 3] = 0; this.busy = 0; this.mesh.visible = false; }
+}

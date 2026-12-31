@@ -76,7 +76,7 @@ export function buildDecor(o: DecorOpts): Decor {
   // ── manchas do mundo: geada, lava, óleo, pó ──
   if (o.style !== 'garden' && o.style !== 'planet') {
     const spec = { ice: [0xeaf6ff, 0.38, false, 0.28], hell: [0xff5a1a, 0.6, true, 0.2], clock: [0x2a1a08, 0.5, false, 0.2], library: [0xd8c8a0, 0.2, false, 0.3], elfic: [0x9be07a, 0.4, true, 0.22], viking: [0xe6f0fa, 0.34, false, 0.3], egypt: [0xeed49a, 0.34, false, 0.3], mandala: [0xffd070, 0.4, true, 0.2], ink: [0x44e0ff, 0.3, true, 0.22], neon: [0xff2bd6, 0.3, true, 0.18], space: [0x39f2d0, 0.24, true, 0.16], stars: [0xffe08a, 0.3, true, 0.2], angel: [0xffffff, 0.5, false, 0.3], animal: [0x3a2a10, 0.4, false, 0.26], rock: [0xff2b8a, 0.3, true, 0.2] }[o.style] as [number, number, boolean, number];
-    const l = pick(spec[3]);
+    const l = spec[2] ? pick(spec[3]) : [];   // só as que dão luz: neve, areia e pó assentam agora na própria matéria (cover.ts), com sombra
     const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: puddleBlob(), color: spec[0], transparent: true, opacity: spec[1], depthWrite: false, blending: spec[2] ? THREE.AdditiveBlending : THREE.NormalBlending, polygonOffset: true, polygonOffsetFactor: -2, fog: !spec[2] }), l.length);
     place(l, (_i, x, z) => compose(x, 0.005, z, rng() * 6.28, 0.5 + rng() * 0.6, 1, 0.4 + rng() * 0.4), mesh);
     group.add(mesh);

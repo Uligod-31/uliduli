@@ -97,6 +97,48 @@ function blocks(o: BlockOpts): Tex {
   return out;
 }
 
+/** Casca viva: troncos entrançados com estrias que correm ao comprido, nós da madeira, musgo nas pregas e seiva a brilhar nas fendas. */
+function bark(): Tex {
+  const N = 512, [cc, c] = mkc(N), [hc, h] = mkc(N), [ec, e] = mkc(N), R = rndf(6464), r = (a: number, b: number) => a + (b - a) * R(), TAU = Math.PI * 2;
+  c.fillStyle = '#1a120a'; c.fillRect(0, 0, N, N); h.fillStyle = '#181818'; h.fillRect(0, 0, N, N); e.fillStyle = '#000'; e.fillRect(0, 0, N, N);
+  const tones = ['#6e5236', '#5e452c', '#7a5c3c', '#54402a', '#66502f'], trunks = 5, th = N / trunks;
+  // todas as ondas têm período inteiro: a textura repete sem costura
+  const wave = (x: number, k: number, ph: number) => Math.sin((x / N) * TAU * k + ph);
+  const line = (g: CanvasRenderingContext2D, y: (x: number) => number) => { g.beginPath(); for (let x = 0; x <= N; x += 8) (x ? g.lineTo(x, y(x)) : g.moveTo(x, y(x))); g.stroke(); };
+  for (let t = 0; t < trunks; t++) {
+    const p1 = r(0, 6), p2 = r(0, 6), mid = (x: number) => (t + 0.5) * th + wave(x, 1, p1) * 11 + wave(x, 2, p2) * 5, tone = tones[t];
+    for (const oy of [-N, 0, N]) {
+      const n = 26;
+      for (let s = 0; s < n; s++) {   // o tronco faz-se de fibras: altas ao meio, fundas nos lados
+        const u = (s + 0.5) / n, off = (u - 0.5) * (th + 4), round = Math.sin(u * Math.PI), v = 46 + round * 190;
+        h.strokeStyle = `rgb(${v | 0},${v | 0},${v | 0})`; h.lineWidth = th / n + 2; line(h, (x) => mid(x) + oy + off);
+        c.strokeStyle = tone; c.lineWidth = th / n + 2; line(c, (x) => mid(x) + oy + off);
+        c.strokeStyle = `rgba(0,0,0,${(0.62 * (1 - round)).toFixed(2)})`; line(c, (x) => mid(x) + oy + off);
+      }
+    }
+    for (let s = 0; s < 30; s++) {    // estrias da casca
+      const off = r(-0.46, 0.46) * th, k = 2 + ((R() * 3) | 0), ph = r(0, 6), amp = r(1, 4), dark = R() < 0.62, w = r(1, 3.4);
+      for (const oy of [-N, 0, N]) {
+        const y = (x: number) => mid(x) + oy + off + wave(x, k, ph) * amp;
+        c.strokeStyle = dark ? `rgba(18,10,4,${r(0.3, 0.65).toFixed(2)})` : 'rgba(196,158,110,.3)'; c.lineWidth = w; line(c, y);
+        h.strokeStyle = dark ? 'rgba(0,0,0,.6)' : 'rgba(255,255,255,.3)'; h.lineWidth = w + 1; line(h, y);
+      }
+    }
+    if (t % 2 === 0) {                // nó da madeira
+      const x = r(70, N - 70), y = mid(x);
+      for (let k = 5; k >= 1; k--) { c.strokeStyle = k % 2 ? 'rgba(24,14,6,.75)' : 'rgba(170,130,86,.55)'; c.lineWidth = 3; h.strokeStyle = k % 2 ? 'rgba(0,0,0,.6)' : 'rgba(255,255,255,.5)'; h.lineWidth = 4; for (const g of [c, h]) { g.beginPath(); g.ellipse(x, y, k * 6.5, k * 4.2, 0.1, 0, TAU); g.stroke(); } }
+      blob(c, x, y, 9, 'rgba(8,4,2,.95)');
+    }
+    // seiva: corre por troços na fenda entre este tronco e o seguinte
+    const x0 = r(0, N * 0.5), len = r(120, 260), seam = (x: number) => mid(x) + th / 2 + wave(x, 5, p2) * 2.5;
+    for (const oy of [-N, 0, N]) for (const [g, col, w, a] of [[e, '#8be060', 9, 0.32], [e, '#b8ff86', 2.6, 1], [c, '#8be060', 2, 0.9]] as const) {
+      g.strokeStyle = col; g.lineWidth = w; g.globalAlpha = a; g.lineCap = 'round'; g.beginPath(); for (let x = x0; x <= x0 + len; x += 6) (x === x0 ? g.moveTo(x, seam(x) + oy) : g.lineTo(x, seam(x) + oy)); g.stroke(); g.globalAlpha = 1;
+    }
+  }
+  for (let i = 0; i < 70; i++) { const t = (R() * trunks) | 0, x = r(30, N - 30), y = (t + 1) * th + r(-12, 9), q = r(8, 24); blob(c, x, y, q, 'rgba(86,132,50,.6)'); blob(h, x, y, q, 'rgba(255,255,255,.16)'); }
+  return { map: tex(cc, true), normal: tex(heightToNormal(hc, 3), false), emissive: tex(ec, true) };
+}
+
 /** Estantes: filas de lombadas coloridas com faixas douradas, tábuas de madeira entre as prateleiras. */
 function shelves(): Tex {
   const N = 512, [cc, c] = mkc(N), [hc, h] = mkc(N), R = rndf(8080), r = (a: number, b: number) => a + (b - a) * R();
@@ -215,7 +257,7 @@ export function wallPBR(kind: string): Tex {
     case 'ice': t = blocks({ tones: ['#a9cde2', '#9cc4dc', '#b8d8ea', '#8fb8d2', '#a2c8de'], mortar: '#5a86a4', rows: 6, seed: 62, cracks: 7, crackCol: 'rgba(255,255,255,.85)', frost: true, stain: { col: 'rgba(235,248,255,.55)', n: 70 } }); break;
     case 'brass': t = blocks({ tones: ['#a07a34', '#8e6a2a', '#b08a3c', '#7e5e24', '#98762e'], mortar: '#2a1c08', rows: 5, seed: 63, cracks: 5, crackCol: 'rgba(30,18,6,.9)', rivets: true, stain: { col: 'rgba(70,140,110,.5)', n: 60 } }); break;
     case 'shelves': t = shelves(); break;
-    case 'bark': t = blocks({ tones: ['#5e4a32', '#523f2a', '#6c543a', '#483a22', '#604c34'], mortar: '#100c06', rows: 7, seed: 64, cracks: 8, crackCol: '#0a0805', glow: '#8be060', stain: { col: 'rgba(80,140,50,.6)', n: 110 } }); break;
+    case 'bark': t = bark(); break;
     case 'runes': t = blocks({ tones: ['#363c46', '#2e343e', '#404752', '#2a3039', '#38404a'], mortar: '#0c0f14', rows: 5, seed: 65, cracks: 6, crackCol: '#06080b', runes: '#ff8a30', stain: { col: 'rgba(225,238,250,.4)', n: 60 }, frost: true }); break;
     case 'hiero': t = blocks({ tones: ['#c4a56c', '#b39560', '#cdb078', '#a98b56', '#bd9e66'], mortar: '#3a2a14', rows: 5, seed: 66, cracks: 5, crackCol: '#3a2a14', glyphs: '#2fe6d0', stain: { col: 'rgba(110,72,28,.38)', n: 70 } }); break;
     case 'stone': { const p = stonePBR(); t = { map: p.map, normal: p.normal }; break; }

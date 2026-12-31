@@ -8,7 +8,8 @@ import { collectWalls } from '../art/render';
 import { buildBarrierFx, BarrierFx } from './barriers';
 import { buildRuleFx, RuleFx } from './rulefx';
 import { isRule, startState } from '../core/rules';
-import { hedgeTexture, smooth, vnoise, disposeTree, hdr } from './common';
+import { smooth, vnoise, disposeTree, hdr } from './common';
+import { FLOOR_COVER, TURN } from './cover';
 import { contactMap, litByFire, matter, MATTER } from './firelight';
 import { noiseNormal } from './pbr';
 import { buildPlanetBody } from './planet';
@@ -56,6 +57,9 @@ const EDGES: Record<string, Edge> = {
   circuit: { r: 0.04, chip: 0.002, wear: 0.6, soft: 0.4 }, astral: { r: 0.052, chip: 0.012, wear: 0.42, soft: 0.8 }, shelves: { r: 0.038, chip: 0.006, wear: 0.36, soft: 0.5 }, amp: { r: 0.046, chip: 0.004, wear: 0.5, soft: 0.4 },
 };
 
+const SOFT = new Set(['stone', 'cloud', 'ink']);
+/** Fiadas de cada textura: dá para subir ou descer um número certo delas sem cortar pedras. */
+const COURSES: Record<string, number> = { obsidian: 6, ice: 6, brass: 5, runes: 5, hiero: 5, shelves: 4 };
 const WALL_LEN = 1 + WALL_T;
 const moulds = new Map<string, { g: THREE.BufferGeometry; side: Uint8Array; edge: Float32Array; twins: Uint32Array }>();
 /** Molde da parede: caixa sem base (nunca se vê), com linhas a mais junto às arestas para as poder arredondar. Faz-se uma vez por matéria. */
@@ -96,7 +100,7 @@ function wallParts(kind: string, rng: () => number, bites = true) {
   const droop = (rng() < 0.3 ? 0.16 + rng() * 0.18 : 0.03 + rng() * 0.04) * E.soft;
   const topDrop = (x: number) => h * (0.05 * E.soft * vnoise(x * 2.4 + ph) + droop * Math.max(0, 1 - Math.pow((2 * x) / len, 2)));
   const pos = g.attributes.position, N = pos.count;
-  const col = new Float32Array(N * 3), uv = new Float32Array(N * 2), off = ph * 0.37;
+  const col = new Float32Array(N * 3), uv = new Float32Array(N * 2), off = ph * 0.37, flip = kind !== 'shelves' && ((ph * 7) | 0) % 2 ? -1 : 1, up = COURSES[kind] ? ((ph * 13) | 0) % COURSES[kind] / COURSES[kind] : 0;
   for (let i = 0; i < N; i++) {
     const x = pos.getX(i), y0 = pos.getY(i), z0 = pos.getZ(i), e = mould.edge[i];
     const u = y0 / h, n = vnoise(x * 2.4 + ph), s = Math.sign(z0);
@@ -107,7 +111,7 @@ function wallParts(kind: string, rng: () => number, bites = true) {
     pos.setXYZ(i, x, y, z);
     const v = (0.46 + 0.54 * Math.pow(Math.min(1, u), 0.85)) * (0.88 + 0.12 * n) * (1 + e * E.wear * (0.45 + 0.9 * vnoise(x * 5.1 + ph + s * 4)));
     col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = v;
-    if (mould.side[i] === 2) uv.set([x * 1.1 + off, z * 1.1], i * 2); else if (mould.side[i] === 1) uv.set([z * 1.1 + off, y * 1.1], i * 2); else uv.set([x * 1.1 + off, y * 1.1], i * 2);
+    if (mould.side[i] === 2) uv.set([x * 1.1 * flip + off, z * 1.1 + up], i * 2); else if (mould.side[i] === 1) uv.set([z * 1.1 * flip + off, y * 1.1 + up], i * 2); else uv.set([x * 1.1 * flip + off, y * 1.1 + up], i * 2);
   }
   g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   g.computeVertexNormals();
@@ -118,7 +122,8 @@ function wallParts(kind: string, rng: () => number, bites = true) {
   }
 
   const parts: THREE.BufferGeometry[] = [g];
-  const drips = rng() < 0.6 ? 1 + Math.floor(rng() * 2) : 0;
+  // pingos só onde a matéria derrete ou escorre (nos outros mundos pareciam casulos presos à parede)
+  const melt = rng(), many = rng(), drips = SOFT.has(kind) && melt < 0.6 ? 1 + Math.floor(many * 2) : 0;
   for (let k = 0; k < drips; k++) {
     const d = new THREE.SphereGeometry(0.045, 8, 6);
     const x = (rng() - 0.5) * len * 0.8;
@@ -174,6 +179,35 @@ function wallSegments(m: Maze): WSeg[][] {
   return wallSets;
 }
 
+let _slats: THREE.CanvasTexture | undefined;
+/** Luz dos blocos de néon: painéis com caixilho aceso e miolo mais escuro, em vez de uma chapa de cor lisa. */
+function slats(): THREE.CanvasTexture {
+  if (_slats) return _slats;
+  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d')!;
+  g.fillStyle = '#5a5a5a'; g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
+    const x = i * 64, y = j * 64, k = g.createLinearGradient(x, y, x, y + 64); k.addColorStop(0, '#7a7a7a'); k.addColorStop(1, '#303030');
+    g.fillStyle = k; g.fillRect(x, y, 64, 64); g.strokeStyle = '#ffffff'; g.lineWidth = 3; g.strokeRect(x + 5, y + 5, 54, 54);
+    if ((i * 3 + j * 5) % 4 === 0) { g.fillStyle = '#e8e8e8'; g.fillRect(x + 20, y + 28, 24, 6); }
+  }
+  _slats = new THREE.CanvasTexture(c); _slats.wrapS = _slats.wrapT = THREE.RepeatWrapping; _slats.colorSpace = THREE.SRGBColorSpace; _slats.anisotropy = 8;
+  return _slats;
+}
+
+/** Flor de cinco pétalas com miolo dourado. */
+function blossom(): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [];
+  for (let k = 0; k < 5; k++) {
+    const p = new THREE.SphereGeometry(0.044, 8, 5).scale(1.25, 0.3, 0.85).rotateZ(0.42).translate(0.052, 0.012, 0).rotateY((k / 5) * Math.PI * 2), q = p.attributes.position, col = new Float32Array(q.count * 3);
+    for (let i = 0; i < q.count; i++) { const r = Math.min(1, Math.hypot(q.getX(i), q.getZ(i)) / 0.1); col.set([1, 0.62 + 0.38 * r, 0.8 + 0.2 * r], i * 3); }
+    p.setAttribute('color', new THREE.BufferAttribute(col, 3)); parts.push(p);
+  }
+  const m = new THREE.SphereGeometry(0.024, 8, 6).translate(0, 0.018, 0), n = m.attributes.position.count, col = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) col.set([1, 0.62, 0.08], i * 3);
+  m.setAttribute('color', new THREE.BufferAttribute(col, 3)); parts.push(m);
+  return mergeGeometries(parts, false)!;
+}
+
 /** Rocha pendurada: quadrada em cima (encaixa nas vizinhas), partida em lascas e cada vez mais escura para baixo. */
 function stalactite(): THREE.BufferGeometry {
   const g = new THREE.CylinderGeometry(0.7, 0.02, 1, 8, 6, true).rotateY(Math.PI / 8).translate(0, -0.5, 0), p = g.attributes.position;
@@ -220,7 +254,7 @@ export function buildIsland(m: Maze, pal: Pal, seed: number, planet = false, loo
       roughness: fk === 'ice' ? 0.12 : fk === 'obsidian' ? 0.55 : fk === 'wood' ? 0.8 : fk === 'metal' ? 0.5 : planet ? 0.92 : 0.62,
       metalness: fk === 'metal' ? 0.55 : 0.03, envMapIntensity: fk === 'ice' ? 1.8 : 0.7,
       emissiveMap: flag.emissive, emissive: flag.emissive ? new THREE.Color(0xffffff) : new THREE.Color(0x000000), emissiveIntensity: flag.emissive ? (m.mech === 'lava' ? 0.22 : FLOOR_GLOW[fk] ?? 1.1) : 0,
-    }), contact, undefined, MATTER[fk]), list.length);
+    }), contact, undefined, { ...MATTER[fk], cover: R2 ? undefined : FLOOR_COVER[planet ? 'planet' : fk], turn: TURN[fk] ?? 'eight' }), list.length);
     const mat = new THREE.Matrix4();
     list.forEach((i, k) => { mesh.setMatrixAt(k, mat.makeTranslation(px(i), -FLOOR_T / 2, pz(i))); (floorAt.get(i) ?? floorAt.set(i, []).get(i)!).push([mesh, k]); });
     mesh.receiveShadow = true;
@@ -334,16 +368,18 @@ export function buildIsland(m: Maze, pal: Pal, seed: number, planet = false, loo
   const dyn: DynWall[] = [];
   // a mesma matéria das paredes fixas (relevo, brilho e luz das chamas), tingida com a cor do mundo para se saber que mexe
   const dynMat = matter(new THREE.MeshStandardMaterial({
-    color: new THREE.Color(pal.wall).lerp(new THREE.Color(pal.accent), 0.45), map: hedgeTexture(), normalMap: stone.normal, normalScale: new THREE.Vector2(1, 1),
-    roughness: hedgeMat.roughness, metalness: hedgeMat.metalness, envMapIntensity: hedgeMat.envMapIntensity, vertexColors: true, emissive: new THREE.Color(pal.accent), emissiveIntensity: 0.18,
-  }), wk);
-  const blossomMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6, emissive: 0xffffff, emissiveIntensity: 0.25 });
+    color: new THREE.Color(pal.wall).lerp(new THREE.Color(pal.accent), 0.6).multiplyScalar(1.15), map: stone.map, normalMap: stone.normal, normalScale: new THREE.Vector2(1, 1),
+    roughness: hedgeMat.roughness, metalness: hedgeMat.metalness, envMapIntensity: hedgeMat.envMapIntensity, vertexColors: true, emissive: new THREE.Color(pal.accent), emissiveIntensity: 0.24,
+  }), wk, { crown: true });
+  // três sinais no topo dizem «esta parede mexe»: flores nos mundos vivos, cravos lapidados nos outros
+  const alive = ['stone', 'bark', 'jungle'].includes(wk), signGeo = alive ? blossom() : new THREE.OctahedronGeometry(0.066).scale(1, 0.62, 1).toNonIndexed(); signGeo.computeVertexNormals();
+  const blossomMat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: alive, side: alive ? THREE.DoubleSide : THREE.FrontSide, roughness: alive ? 0.7 : 0.18, metalness: alive ? 0 : 0.35, emissive: alive ? 0xffffff : new THREE.Color(pal.accent).lerp(new THREE.Color(0xffffff), 0.5), emissiveIntensity: 0.25 });
   // biblioteca: as paredes que a página troca são fúcsia; quando descem deixam uma marca azul no chão
   const page = m.mech === 'page';
-  if (page) { dynMat.color.set(0xff4fd8); dynMat.emissive.set(0xc8179f); dynMat.emissiveIntensity = 0.55; }
+  if (page) { dynMat.color.set(0xff4fd8); dynMat.emissive.set(0xc8179f); dynMat.emissiveIntensity = 0.5; }
   // neon: dois conjuntos de blocos, ciano e magenta, que o interruptor troca
   const swap = m.mech === 'glitch';
-  const blockMats = swap ? [0x27d3ff, 0xff2bd6].map((c) => matter(new THREE.MeshStandardMaterial({ color: c, normalMap: stone.normal, emissive: new THREE.Color(c), emissiveIntensity: 0.62, roughness: 0.35, metalness: 0.2, vertexColors: true }), wk)) : undefined;
+  const blockMats = swap ? [0x27d3ff, 0xff2bd6].map((c) => matter(new THREE.MeshStandardMaterial({ color: new THREE.Color(c).multiplyScalar(0.55), map: stone.map, normalMap: stone.normal, normalScale: new THREE.Vector2(1.6, 1.6), emissive: new THREE.Color(c), emissiveMap: slats(), emissiveIntensity: 0.62, roughness: 0.35, metalness: 0.2, vertexColors: true }), wk, { crown: true, cover: undefined })) : undefined;
   const ghostMats = swap ? [0x27d3ff, 0xff2bd6].map((c) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.85, depthWrite: false, toneMapped: false })) : undefined;
   const ghosts: THREE.Mesh[] = [];
   const ghostGeo = page || swap ? new THREE.PlaneGeometry(0.92, 0.2).rotateX(-Math.PI / 2) : undefined;
@@ -357,8 +393,8 @@ export function buildIsland(m: Maze, pal: Pal, seed: number, planet = false, loo
     body.castShadow = body.receiveShadow = true;
     g.add(body, new THREE.Mesh(strip, new THREE.MeshBasicMaterial({ color: hdr(0xffffff, 1.6), toneMapped: false })));
     for (let b = -1; b <= 1; b++) {
-      const f = new THREE.Mesh(new THREE.SphereGeometry(0.06, 14, 10), blossomMat);
-      f.position.set(b * 0.3, WALL_H + 0.02, 0);
+      const f = new THREE.Mesh(signGeo, blossomMat);
+      f.position.set(b * 0.3, WALL_H + (alive ? 0.03 : 0.015), 0); f.rotation.y = k * 1.3 + b * 2.1;
       g.add(f);
     }
     g.position.set((e.a % cols) + (horizontal ? 0.5 : 1) - cols / 2, 0, ((e.a / cols) | 0) + (horizontal ? 1 : 0.5) - rows / 2);

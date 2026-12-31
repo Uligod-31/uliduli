@@ -23,7 +23,7 @@ import { mix, brandAt } from '../core/theme';
 import { glowSprite, hdr, disposeTree } from './common';
 import { setFire, clearFires, FIRES } from './firelight';
 import { flameTime, flamePx } from './flame';
-import { sprayOn, sprayPx } from './spray';
+import { Sparks, sprayOn, sprayPx } from './spray';
 
 export type ViewMode = 'follow' | 'overview';
 
@@ -58,7 +58,7 @@ export class Stage {
   private spinLift = 0;
   roses = new Map<number, THREE.Group>();
   orbs: { m: THREE.Group; life: number; delay: number; base: THREE.Vector3 }[] = [];
-  parts: { m: THREE.Mesh; v: THREE.Vector3; life: number; g?: number; fade?: number }[] = [];
+  private sparks = new Sparks();
   // Chama Viva: o Uli encolhe e a escuridão fecha-se à medida que a luz se gasta
   private life = 1;
   private lifeCur = 1;
@@ -130,6 +130,7 @@ export class Stage {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, DPR_MAX));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.autoUpdate = false;   // redesenha-se imagem sim, imagem não (render)
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.4;
     this.el = this.renderer.domElement;
@@ -165,7 +166,8 @@ export class Stage {
           vec2 uvG = vUv + vec2(slice * (h1(floor(vUv.y * 34.0) * 3.1 + time) - 0.5) * 0.16, 0.0);
           // no jogo as cores quase não se separam: as franjas vermelhas e verdes tiravam nitidez às paredes
           vec2 off = c * mix(d * 0.005 + pulse * 0.01, d * 0.0012 + pulse * 0.0025, punch) + vec2(warp * 0.018, 0.0);
-          vec3 col = vec3(texture2D(tDiffuse, uvG + off).r, texture2D(tDiffuse, uvG).g, texture2D(tDiffuse, uvG - off).b);
+          vec3 col = texture2D(tDiffuse, uvG).rgb;
+          if (punch < 0.5 || warp > 0.004) { col.r = texture2D(tDiffuse, uvG + off).r; col.b = texture2D(tDiffuse, uvG - off).b; }
           vec3 nb = (texture2D(tDiffuse, vUv + vec2(res.x, 0.0)).rgb + texture2D(tDiffuse, vUv - vec2(res.x, 0.0)).rgb + texture2D(tDiffuse, vUv + vec2(0.0, res.y)).rgb + texture2D(tDiffuse, vUv - vec2(0.0, res.y)).rgb) * 0.25;
           col = max(col + clamp(col - nb, -0.3, 0.3) * mix(0.7, 0.5, punch), 0.0);
           col = mix(col, max((col - 0.32) * 1.14 + 0.32, 0.0), smoothstep(0.05, 0.5, dot(col, vec3(0.333))) * (1.0 - punch));
@@ -199,13 +201,14 @@ export class Stage {
     this.sun.shadow.mapSize.set(2048, 2048);
     this.sun.shadow.bias = -0.0006;
     this.sun.shadow.normalBias = 0.03;
-    this.scene.add(this.hemi, this.sun, this.sun.target, this.rim, this.lamp);
+    this.scene.add(this.sparks.mesh, this.hemi, this.sun, this.sun.target, this.rim, this.lamp);
     this.scene.add(this.uli, this.portal, this.trail.mesh, this.trail.dots, this.weather.group, this.mist.group);
   }
 
   // ───────────────────────── carregar um nível ─────────────────────────
   load(m: Maze, wd: WorldDef, seed: number, opts: { intro?: boolean } = {}) {
     this.clear();
+    this.shadeTick = 0;
     this.maze = m;
     const pal = wd.pal;
     const theme = themeFor(wd.id, pal);
@@ -372,8 +375,7 @@ export class Stage {
     this.roses.clear();
     for (const o of this.orbs) this.scene.remove(o.m), disposeTree(o.m);
     this.orbs = [];
-    for (const p of this.parts) this.scene.remove(p.m), disposeTree(p.m);
-    this.parts = [];
+    this.sparks.clear();
     for (const G of this.guards) this.scene.remove(G.g), disposeTree(G.g);
     this.guards = [];
     this.setMount(undefined); this.setEcho(undefined);
@@ -449,10 +451,7 @@ export class Stage {
     }
   }
   private spark(x: number, y: number, z: number, v: THREE.Vector3, color: number, k: number, g: number, fade: number) {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(0.03 + Math.random() * 0.045, 8, 6), new THREE.MeshBasicMaterial({ color: hdr(color, k), toneMapped: false, transparent: true }));
-    m.position.set(x, y, z);
-    this.parts.push({ m, v, life: 1, g, fade });
-    this.scene.add(m);
+    this.sparks.emit(x, y, z, v, color, k * 1.2, k < 1 ? 0.3 + Math.random() * 0.3 : 0.12 + Math.random() * 0.14, g, fade, k < 1);
   }
   nearBarrier(k: number) { this.island?.barriers?.near(k); }
   burnBarrier(k: number, color: number) {
@@ -585,13 +584,11 @@ export class Stage {
     this.scene.remove(r); disposeTree(r);
   }
 
+  private tmpV = new THREE.Vector3();
   burst(wx: number, wz: number, colors: number[], n = 22, y = 0.5) {
     for (let i = 0; i < n; i++) {
-      const m = new THREE.Mesh(new THREE.SphereGeometry(0.035 + Math.random() * 0.04, 8, 6), new THREE.MeshBasicMaterial({ color: hdr(colors[i % colors.length], 2), toneMapped: false, transparent: true }));
-      m.position.set(wx, y, wz);
       const a = Math.random() * Math.PI * 2, s = 1.2 + Math.random() * 2.6;
-      this.parts.push({ m, v: new THREE.Vector3(Math.cos(a) * s, 2 + Math.random() * 3, Math.sin(a) * s), life: 1 });
-      this.scene.add(m);
+      this.sparks.emit(wx, y, wz, this.tmpV.set(Math.cos(a) * s, 2 + Math.random() * 3, Math.sin(a) * s), colors[i % colors.length], 2.2, 0.1 + Math.pow(Math.random(), 2) * 0.2);
     }
   }
 
@@ -715,7 +712,8 @@ export class Stage {
     this.render();
   };
   /** Desenha uma imagem (o último passo faz a revelação: exposição, tom, cor e contraste). */
-  render() { flameTime.value = this.t % 600; flamePx.value = sprayPx.value = this.renderer.domElement.height; sprayOn.value = this.quality < 2; this.fx.uniforms.expo.value = this.renderer.toneMappingExposure; this.fx.uniforms.punch.value = this.maze ? 1 : 0; this.composer.render(); }
+  private shadeTick = 0;
+  render() { this.renderer.shadowMap.needsUpdate = this.shadeTick++ % 2 === 0; flameTime.value = this.t % 600; flamePx.value = sprayPx.value = this.renderer.domElement.height; sprayOn.value = this.quality < 2; this.fx.uniforms.expo.value = this.renderer.toneMappingExposure; this.fx.uniforms.punch.value = this.maze ? 1 : 0; this.composer.render(); }
 
   private worldPlayer(out: THREE.Vector3) {
     return this.island!.gridPos(this.player.x, this.player.y, out);
@@ -966,14 +964,7 @@ export class Stage {
       if (o.life <= 0) { this.scene.remove(o.m); disposeTree(o.m); this.orbs.splice(i, 1); }
     }
     // partículas
-    for (let i = this.parts.length - 1; i >= 0; i--) {
-      const p = this.parts[i];
-      p.life -= dt * (p.fade ?? 1.1);
-      p.v.y -= (p.g ?? 9) * dt;
-      p.m.position.addScaledVector(p.v, dt);
-      (p.m.material as THREE.MeshBasicMaterial).opacity = Math.max(0, p.life);
-      if (p.life <= 0) { this.scene.remove(p.m); disposeTree(p.m); this.parts.splice(i, 1); }
-    }
+    this.sparks.update(dt);
   }
 
   private fireC = { uli: new THREE.Color(1, 0.42, 0.12), rose: new THREE.Color(1, 0.38, 0.1), exit: new THREE.Color(0.62, 0.22, 1), warm: new THREE.Color(1, 0.7, 0.32) };

@@ -91,11 +91,15 @@ export class Mist {
 
   /** density 0..1: a bruma permanente é muito ténue; nos níveis de nevoeiro sobe, mas sempre suave. */
   update(t: number, center: THREE.Vector3, density: number) {
-    for (const k of this.sprites) {
+    // sem nevoeiro o véu mal se vê: um terço das nuvens, três vezes mais densas, dá o mesmo e poupa muita placa gráfica
+    const few = density < 0.3;
+    for (const [i, k] of this.sprites.entries()) {
+      k.s.visible = !few || i % 3 === 0;
+      if (!k.s.visible) continue;
       const x = center.x + ((k.ox + t * k.sp * 1.4 + 11) % 22) - 11, z = center.z + k.oz + Math.sin(t * 0.2 + k.ph) * 1.6;
       k.s.position.set(x, 0.25 + 0.35 * Math.sin(t * 0.3 + k.ph), z);
       const edge = 1 - Math.min(1, Math.abs(x - center.x) / 11);
-      k.s.material.opacity = k.base * (0.015 + 0.1 * density) * edge;
+      k.s.material.opacity = k.base * (0.015 + 0.1 * density) * (few ? 2.75 : 1) * edge;
     }
   }
 }

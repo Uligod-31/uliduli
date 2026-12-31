@@ -3,7 +3,28 @@
 import * as THREE from 'three';
 import { Maze } from '../core/maze';
 import { mulberry32 } from '../core/rng';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { glowSprite, hdr } from './common';
+import { litByFire, matter } from './firelight';
+import { wallPBR } from './pbr2';
+import { stuff } from './sculpt';
+
+/** Uma cor por peça, para tudo caber num só desenho. */
+const tinted = (g: THREE.BufferGeometry, f: (x: number, y: number, z: number) => [number, number, number]) => {
+  const p = g.attributes.position, c = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) c.set(f(p.getX(i), p.getY(i), p.getZ(i)), i * 3);
+  g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g;
+};
+/** Folha: lâmina dobrada pela nervura, ponta afiada e curvada. */
+function leafGeo(): THREE.BufferGeometry {
+  const g = new THREE.PlaneGeometry(1, 1, 4, 5), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const u = p.getX(i) * 2, v = p.getY(i) + 0.5, w = 0.5 * Math.pow(Math.sin(Math.PI * Math.min(0.999, 0.06 + v * 0.94)), 0.75) * (1 - 0.35 * v);
+    p.setXYZ(i, u * w, v - 0.1 * u * u * w, Math.abs(u) * w * 0.42 - v * v * 0.32);
+  }
+  g.computeVertexNormals(); return g;
+}
 
 type CellPos = (i: number, out?: THREE.Vector3) => THREE.Vector3;
 
@@ -24,34 +45,38 @@ interface Item {
 }
 
 function vines(it: Item, rng: () => number) {
-  const wood = new THREE.MeshStandardMaterial({ color: 0x3f6b2a, roughness: 0.9, emissive: 0x163d0c, emissiveIntensity: 0.6, transparent: true });
-  const leaf = new THREE.MeshStandardMaterial({ color: 0x5ad04a, roughness: 0.75, emissive: 0x2a8a1c, emissiveIntensity: 0.55, transparent: true, side: THREE.DoubleSide });
+  const wood = stuff('bark', 0x6a5a38, { transparent: true, emissive: 0x1c2a0c, emissiveIntensity: 0.4 });
+  const leaf = litByFire(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, emissive: 0x2a8a1c, emissiveIntensity: 0.26, transparent: true, side: THREE.DoubleSide }), undefined, undefined, { gloss: 0.3, glow: 0.35 });
   const berry = new THREE.MeshBasicMaterial({ color: hdr(0xff4fd8, 1.7), toneMapped: false, transparent: true });
-  for (let v = 0; v < 6; v++) {
-    const pts: THREE.Vector3[] = [], y0 = 0.06 + (v / 6) * (H - 0.1), ph = rng() * 6;
-    for (let k = 0; k <= 6; k++) pts.push(new THREE.Vector3(-0.5 + k / 6, y0 + Math.sin(k * 1.7 + ph) * 0.12, Math.cos(k * 2.1 + ph) * 0.09));
-    it.body.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 26, 0.026, 6), wood));
+  const stems: THREE.BufferGeometry[] = [], leaves: THREE.BufferGeometry[] = [], fruit: THREE.BufferGeometry[] = [], L = leafGeo(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), S = new THREE.Vector3();
+  for (let v = 0; v < 7; v++) {
+    const pts: THREE.Vector3[] = [], y0 = 0.05 + (v / 7) * (H - 0.08), ph = rng() * 6;
+    for (let k = 0; k <= 6; k++) pts.push(new THREE.Vector3(-0.5 + k / 6, Math.max(0.02, y0 + Math.sin(k * 1.7 + ph) * 0.12), Math.cos(k * 2.1 + ph) * 0.1));
+    const curve = new THREE.CatmullRomCurve3(pts); stems.push(tinted(new THREE.TubeGeometry(curve, 26, 0.02 + rng() * 0.014, 7), () => [1, 1, 1]));
+    for (let k = 0; k < 15; k++) {   // as folhas nascem do caule e viram-se para fora e para cima
+      const p = curve.getPoint((k + rng()) / 15), side = p.z + (rng() - 0.5) * 0.14 > 0 ? 1 : -1, size = 0.13 + rng() * 0.09, tone = 0.55 + rng() * 0.6, warm = rng() < 0.12;
+      const g = L.clone().applyMatrix4(M.compose(P.set(p.x, p.y, p.z + side * 0.02), Q.setFromEuler(E.set(side * (0.7 + rng() * 0.9), (side > 0 ? 0 : Math.PI) + (rng() - 0.5) * 1.4, (rng() - 0.5) * 2.2, 'YXZ')), S.setScalar(size)));
+      const base = p.clone(); tinted(g, (x, y, z) => { const t = Math.min(1, Math.hypot(x - base.x, y - base.y, z - base.z) / size); return warm ? [0.5 * tone, (0.28 + 0.2 * t) * tone, 0.04] : [(0.05 + 0.17 * t) * tone, (0.2 + 0.36 * t) * tone, (0.03 + 0.05 * t) * tone]; });
+      leaves.push(g);
+    }
   }
-  const lg = new THREE.SphereGeometry(0.092, 8, 6).scale(1, 0.34, 0.78);
-  for (let k = 0; k < 64; k++) {
-    const m = new THREE.Mesh(lg, leaf);
-    m.position.set(-0.47 + rng() * 0.94, 0.05 + rng() * H, (rng() - 0.5) * 0.34); m.rotation.set(rng() * 3, rng() * 3, rng() * 3); it.body.add(m);
+  for (let k = 0; k < 8; k++) {      // bagas aos pares
+    const x = -0.42 + rng() * 0.84, y = 0.14 + rng() * (H - 0.14), z = (rng() < 0.5 ? -1 : 1) * 0.18;
+    for (const d of [0, 0.045]) fruit.push(new THREE.SphereGeometry(0.028 - d * 0.12, 10, 8).translate(x + d, y - d * 0.6, z));
   }
-  const bg = new THREE.SphereGeometry(0.036, 10, 8);
-  for (let k = 0; k < 7; k++) { const m = new THREE.Mesh(bg, berry); m.position.set(-0.42 + rng() * 0.84, 0.14 + rng() * (H - 0.14), (rng() < 0.5 ? -1 : 1) * 0.19); it.body.add(m); }
+  it.body.add(new THREE.Mesh(mergeGeometries(stems, false)!, wood), new THREE.Mesh(mergeGeometries(leaves, false)!, leaf), new THREE.Mesh(mergeGeometries(fruit, false)!, berry));
   it.mats.push(wood, leaf, berry);
 }
 
 function iceWall(it: Item, rng: () => number) {
-  const ice = new THREE.MeshStandardMaterial({ color: 0xaeeaff, roughness: 0.08, metalness: 0.1, emissive: 0x1e7fd0, emissiveIntensity: 0.75, transparent: true, opacity: 0.74 });
-  const edge = new THREE.LineBasicMaterial({ color: hdr(0xeaffff, 1.8), toneMapped: false, transparent: true });
-  const slab = new THREE.BoxGeometry(0.94, H * 0.82, 0.2).translate(0, H * 0.41, 0);
-  it.body.add(new THREE.Mesh(slab, ice), new THREE.LineSegments(new THREE.EdgesGeometry(slab), edge));
-  for (let k = 0; k < 6; k++) {
-    const h = 0.14 + rng() * 0.2, c = new THREE.Mesh(new THREE.ConeGeometry(0.06 + rng() * 0.03, h, 6), ice);
-    c.position.set(-0.4 + k * 0.16, H * 0.82 + h / 2 - 0.02, (rng() - 0.5) * 0.08); c.rotation.z = (rng() - 0.5) * 0.35; it.body.add(c);
+  const ice = matter(stuff('ice', 0xbfeeff, { roughness: 0.08, metalness: 0.1, envMapIntensity: 2, emissive: 0x1e7fd0, emissiveIntensity: 0.42, transparent: true, opacity: 0.84 }), 'ice', { cover: undefined });
+  // cristais em leque: prismas facetados, claros na ponta e azuis no coração
+  const parts: THREE.BufferGeometry[] = [];
+  for (let k = 0; k < 15; k++) {
+    const x = -0.45 + (k / 14) * 0.9, tall = H * (0.72 + rng() * 0.5), w = 0.055 + rng() * 0.045, g = new THREE.CylinderGeometry(w * 0.8, w, tall * 0.8, 6, 1).translate(0, tall * 0.4, 0), tip = new THREE.ConeGeometry(w * 0.8, tall * 0.26, 6, 1).translate(0, tall * 0.93, 0);
+    for (const q of [g, tip]) { q.rotateY(rng() * 3).rotateZ((rng() - 0.5) * 0.3 - x * 0.25).translate(x, 0, (rng() - 0.5) * 0.13); const f = q.toNonIndexed(); f.computeVertexNormals(); parts.push(tinted(f, (_x, y) => { const t = Math.max(0, Math.min(1, y / (H * 1.1))); return [0.35 + 0.75 * t, 0.62 + 0.45 * t, 0.9 + 0.2 * t]; })); }
   }
-  it.mats.push(ice, edge);
+  it.body.add(new THREE.Mesh(mergeGeometries(parts, false)!, ice)); it.mats.push(ice);
 }
 
 let _glyph: THREE.CanvasTexture | undefined;
@@ -70,9 +95,10 @@ function glyphTexture() {
 }
 
 function runeWall(it: Item) {
-  const stone = new THREE.MeshStandardMaterial({ color: 0x232433, roughness: 0.85, emissive: 0x241a52, emissiveIntensity: 0.7, transparent: true });
+  const T = wallPBR('stone');
+  const stone = litByFire(new THREE.MeshStandardMaterial({ color: 0x4a4a78, map: T.map, normalMap: T.normal, normalScale: new THREE.Vector2(0.8, 0.8), roughness: 0.62, emissive: 0x241a52, emissiveIntensity: 0.55, transparent: true }), undefined, undefined, { gloss: 0.4 });
   const glyph = new THREE.MeshBasicMaterial({ map: glyphTexture(), color: new THREE.Color(1.7, 1.7, 1.7), toneMapped: false, transparent: true, depthWrite: false });
-  it.body.add(new THREE.Mesh(new THREE.BoxGeometry(0.94, H, 0.2).translate(0, H / 2, 0), stone));
+  it.body.add(new THREE.Mesh(new RoundedBoxGeometry(0.94, H, 0.2, 3, 0.035).translate(0, H / 2, 0), stone));
   const face = new THREE.PlaneGeometry(0.84, H * 0.94).translate(0, H / 2, 0);
   const f = new THREE.Mesh(face, glyph); f.position.z = 0.106;
   const b = new THREE.Mesh(face, glyph); b.position.z = -0.106; b.rotation.y = Math.PI;
@@ -83,16 +109,17 @@ function runeWall(it: Item) {
 }
 
 function gasWall(it: Item, rng: () => number) {
-  const tank = new THREE.MeshStandardMaterial({ color: 0x3a3d2a, roughness: 0.55, metalness: 0.45, emissive: 0x2a3a00, emissiveIntensity: 0.8, transparent: true });
+  const tank = stuff('metal', 0x5a5e38, { roughness: 0.5, metalness: 0.55, emissive: 0x2a3a00, emissiveIntensity: 0.4, transparent: true });
   const band = new THREE.MeshBasicMaterial({ color: hdr(0xd8ff3a, 1.5), toneMapped: false, transparent: true });
-  const barrel = new THREE.CylinderGeometry(0.14, 0.14, H * 0.8, 16).translate(0, H * 0.4, 0);
-  const ring = new THREE.TorusGeometry(0.143, 0.014, 8, 20).rotateX(Math.PI / 2);
+  // bidão com aros prensados, tampa e válvula; uma fuga brilhante na junta
+  const h = H * 0.8, prof = [[0, 0], [0.13, 0], [0.142, 0.012], [0.142, 0.13], [0.152, 0.145], [0.142, 0.16], [0.142, 0.28], [0.152, 0.295], [0.142, 0.31], [0.142, h - 0.012], [0.13, h], [0.12, h - 0.014], [0, h - 0.014]].map(([x, y]) => new THREE.Vector2(x, y));
+  const steel: THREE.BufferGeometry[] = [], glow: THREE.BufferGeometry[] = [], white = () => [1, 1, 1] as [number, number, number];
   for (const x of [-0.31, 0, 0.31]) {
-    const g = new THREE.Group(); g.position.set(x, 0, (rng() - 0.5) * 0.05);
-    g.add(new THREE.Mesh(barrel, tank));
-    for (const y of [0.2, 0.7]) { const r = new THREE.Mesh(ring, band); r.position.y = H * 0.8 * y; g.add(r); }
-    it.body.add(g);
+    const z = (rng() - 0.5) * 0.05, a = rng() * 6, tone = 0.75 + rng() * 0.45;
+    steel.push(tinted(new THREE.LatheGeometry(prof, 22).rotateY(a).translate(x, 0, z), (_x, y) => { const k = tone * (0.55 + 0.55 * Math.min(1, y / 0.25)); return [k, k, k]; }), tinted(new THREE.CylinderGeometry(0.03, 0.036, 0.05, 10).translate(x + 0.05, h + 0.01, z), white));
+    for (const y of [0.075, 0.225]) glow.push(new THREE.TorusGeometry(0.144, 0.009, 6, 22).rotateX(Math.PI / 2).translate(x, y, z));
   }
+  it.body.add(new THREE.Mesh(mergeGeometries(steel, false)!, tank), new THREE.Mesh(mergeGeometries(glow, false)!, band));
   const puffs: THREE.Sprite[] = [];
   for (let k = 0; k < 6; k++) { const s = glowSprite(0x9ad81a, 0.4, 0.5); s.position.set(-0.4 + rng() * 0.8, H * 0.8, (rng() - 0.5) * 0.2); puffs.push(s); it.body.add(s); it.mats.push(s.material); }
   it.mats.push(tank, band);
