@@ -249,7 +249,8 @@ export class OrbitTitle {
     this.marker.scale.setScalar(1 + 0.05 * Math.sin(t * 4));
     // câmara: enquadra o sistema entre o logótipo e os botões, com paralaxe
     const fit = Math.max(1, 0.5625 / Math.max(0.3, camera.aspect));
-    const cam = new THREE.Vector3(this.look.x * 0.5 + this.tiltV.x * 0.8 + Math.sin(t * 0.23) * 0.25, 12.4 - this.look.y * 0.4 - this.tiltV.y * 0.5, 14.2).multiplyScalar(fit * 1.21);
+    const el = 0.718 + 0.27 * Math.min(1, (fit - 1) / 0.22);   // num ecrã comprido olha-se mais de cima: o sistema abre-se em altura
+    const cam = new THREE.Vector3(this.look.x * 0.5 + this.tiltV.x * 0.8 + Math.sin(t * 0.23) * 0.25, 18.85 * Math.sin(el) - this.look.y * 0.4 - this.tiltV.y * 0.5, 18.85 * Math.cos(el)).multiplyScalar(fit * 1.21);
     const target = new THREE.Vector3(0, -0.1, 0.72);
     if (this.diveT >= 0) {
       const k = Math.min(1, (performance.now() - this.diveT) / 1050), q = k * k * (3 - 2 * k);

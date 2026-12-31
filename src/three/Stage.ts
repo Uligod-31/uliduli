@@ -22,6 +22,7 @@ import { sfx } from '../core/audio';
 import { mix, brandAt } from '../core/theme';
 import { glowSprite, hdr, disposeTree } from './common';
 import { setFire, clearFires, FIRES } from './firelight';
+import { H, ST, SB } from '../core/theme';
 import { flameTime, flamePx } from './flame';
 import { Sparks, sprayOn, sprayPx } from './spray';
 
@@ -367,7 +368,8 @@ export class Stage {
   /** Degraus de qualidade: resolução máxima de cada um. Do 3 em diante saem brilhos, sombras e salpicos; no 4 também o clima. */
   private static readonly STEPS = [DPR_MAX, 1.75, 1.5, 1.25, 1];
   private applyDpr() {
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, Stage.STEPS[this.quality]));
+    // num ecrã comprido há mais área: baixa-se um pouco a resolução para a placa gráfica desenhar os mesmos pontos de sempre
+    this.renderer.setPixelRatio(Math.max(1, Math.min(window.devicePixelRatio || 1, Stage.STEPS[this.quality] * Math.sqrt(1280 / H))));
     this.composer.setPixelRatio(this.renderer.getPixelRatio()); this.sync(true);
   }
 
@@ -664,7 +666,7 @@ export class Stage {
     }
     if (mode !== 'title' && this.giant) this.dropGiant();
     this.el.style.display = 'block';
-    this.sync(true);
+    this.applyDpr();   // o voo do menu baixa a resolução; aqui volta sempre à que o telemóvel merece
     if (mode === 'title') this.placeCamera(0, true);
     this.sun.castShadow = mode !== 'title' && this.quality < 3;
     this.weather.visible = mode !== 'title' && this.quality < 4 && !this.concert;
@@ -743,7 +745,7 @@ export class Stage {
     if (this.mode !== 'game' || this.view !== 'follow' || this.introT < 1 || this.speed < 0.05 || Math.abs(w.px) + Math.abs(w.pz) < 0.02) return;
     this.camera.updateMatrixWorld();
     const s = this.worldPlayer(this.tmp).setY(0.35).project(this.camera), x = s.x * 0.5 + 0.5, y = 0.5 - s.y * 0.5;
-    if (x > 0.12 && x < 0.88 && y > 0.24 && y < 0.6) return;
+    if (x > 0.12 && x < 0.88 && y > (ST + 300) / H && y < (H - SB - 510) / H) return;
     const k = Math.exp(-dt * 3.2); w.px *= k; w.pz *= k;
   }
 
@@ -799,7 +801,8 @@ export class Stage {
     this.camera.lookAt(this.camLook);
     // vista geral: o labirinto sobe para o espaço livre entre o cabeçalho e o joystick
     const ease2 = this.introT * this.introT * (3 - 2 * this.introT);
-    const goal = this.mode !== 'game' || this.celebrate > 0 || this.camera.aspect > 0.8 ? 0 : this.view === 'overview' ? 0.115 : 0.115 * (1 - ease2);
+    const free = (277 - ST + SB) / 2 / H;
+    const goal = this.mode !== 'game' || this.celebrate > 0 || this.camera.aspect > 0.8 ? 0 : this.view === 'overview' ? free : free * (1 - ease2);
     this.lift = snap ? goal : this.lift + (goal - this.lift) * (1 - Math.exp(-dt * 4));
     if (this.lift > 0.001) this.camera.setViewOffset(this.w, this.h, 0, this.lift * this.h, this.w, this.h); else if (this.camera.view?.enabled) this.camera.clearViewOffset();
     this.keepUli(dt);
@@ -930,7 +933,8 @@ export class Stage {
     this.pulseCur += (pulse - this.pulseCur) * 0.6;
     this.bloom.strength = 0.4 + 0.5 * this.pulseCur + this.dangerCur * 0.3;
     this.fx.uniforms.pulse.value = this.pulseCur;
-    const fov = 58 - 1.6 * this.pulseCur;
+    // num ecrã comprido vê-se mais em altura e o mesmo em largura: o labirinto não encolhe
+    const tall = Math.max(1, 0.5625 / this.camera.aspect), fov = tall > 1.001 && this.mode === 'game' ? (Math.atan(Math.tan(((58 - 1.6 * this.pulseCur) * Math.PI) / 360) * tall) * 360) / Math.PI : 58 - 1.6 * this.pulseCur;
     if (Math.abs(this.camera.fov - fov) > 0.01) { this.camera.fov = fov; this.camera.updateProjectionMatrix(); }
     I.pulse(this.pulseCur);
 

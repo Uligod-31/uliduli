@@ -1,6 +1,6 @@
 import { MENU, music } from '../audio/player';
 import Phaser from 'phaser';
-import { W, H, UI, FONT, toHex, lighten } from '../core/theme';
+import { W, H, ST, SB, UI, FONT, toHex, lighten } from '../core/theme';
 import { paintedBg, chromeHeading, button, enableScroll, signatureLine } from '../core/ui';
 import { WORLDS } from '../worlds';
 import { worldPreview } from '../art/thumb';
@@ -23,7 +23,7 @@ export class WorldsScene extends Phaser.Scene {
       this.tweens.add({ targets: cam, zoom: 1, duration: 900, ease: 'Cubic.Out' });
     }
     const list = this.add.container(0, 0);
-    const GAP = 26, TOP = 190;
+    const GAP = 26, TOP = ST + 190;
 
     WORLDS.forEach((wd, i) => {
       const y = i * (CARD_H + GAP);
@@ -55,15 +55,15 @@ export class WorldsScene extends Phaser.Scene {
 
     // cabeçalho por cima da lista
     const head = this.add.graphics().setDepth(10);
-    head.fillGradientStyle(0x05070d, 0x05070d, 0x05070d, 0x05070d, 0.97, 0.97, 0.55, 0.55); head.fillRect(0, 0, W, 170);
-    chromeHeading(this, W / 2 + 30, 84, t('Mundos'), 420).setDepth(11);
-    signatureLine(this, 166).setDepth(11);
-    button(this, 110, 80, 160, 80, '‹', () => this.scene.start('Title'), 'ghost', 44).setDepth(11);
+    head.fillGradientStyle(0x05070d, 0x05070d, 0x05070d, 0x05070d, 0.97, 0.97, 0.55, 0.55); head.fillRect(0, 0, W, ST + 170);
+    chromeHeading(this, W / 2 + 30, ST + 84, t('Mundos'), 420).setDepth(11);
+    signatureLine(this, ST + 166).setDepth(11);
+    button(this, 110, ST + 80, 160, 80, '‹', () => this.scene.start('Title'), 'ghost', 44).setDepth(11);
     const foot = this.add.graphics().setDepth(10);
-    foot.fillGradientStyle(0x05070d, 0x05070d, 0x05070d, 0x05070d, 0, 0, 0.95, 0.95); foot.fillRect(0, H - 60, W, 60);
+    foot.fillGradientStyle(0x05070d, 0x05070d, 0x05070d, 0x05070d, 0, 0, 0.95, 0.95); foot.fillRect(0, H - SB - 60, W, 60 + SB);
 
     const content = WORLDS.length * (CARD_H + GAP);
-    enableScroll(this, list, TOP, H - TOP - 40, content);
+    enableScroll(this, list, TOP, H - SB - TOP - 40, content);
   }
 
   private toast(msg: string) {

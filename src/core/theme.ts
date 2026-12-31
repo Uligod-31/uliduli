@@ -1,6 +1,31 @@
 // Identidade visual do UliDUli (assinatura): azul + cinzento escuro + fúcsia, gradiente 135°.
 export const W = 720;
-export const H = 1280;
+/** Altura do ecrã em unidades de jogo: 1280 num ecrã 16:9 e mais nos telemóveis compridos, para o jogo os encher até às pontas. */
+export let H = 1280;
+/** O que a altura cresceu (`EX`) e metade disso (`MID`, para centrar o que foi desenhado para 1280). */
+export let EX = 0;
+export let MID = 0;
+/** Margens de segurança em cima (câmara, cantos redondos) e em baixo (barra de gestos). */
+export let ST = 0;
+export let SB = 0;
+
+const inset = (side: 'top' | 'bottom') => {
+  const p = document.createElement('div');
+  p.style.cssText = `position:fixed;visibility:hidden;height:env(safe-area-inset-${side},0px)`;
+  document.body.appendChild(p); const v = p.getBoundingClientRect().height; p.remove(); return v;
+};
+/** Mede o ecrã. Devolve `true` se a altura mudou a sério. Só se chama entre ecrãs: tudo o que se desenha conta com ela. */
+export function fitScreen(): boolean {
+  if (typeof window === 'undefined' || !window.innerWidth) return false;
+  const k = W / window.innerWidth, was = H;
+  H = Math.max(1280, Math.min(1640, 2 * Math.round((window.innerHeight * k) / 2)));
+  EX = H - 1280; MID = Math.round(EX / 2);
+  const tall = EX > 0;
+  ST = Math.round(tall ? Math.max(EX * 0.12, Math.min(110, inset('top') * k)) : 0);
+  SB = Math.round(tall ? Math.max(EX * 0.1, Math.min(90, inset('bottom') * k)) : 0);
+  return Math.abs(H - was) > 6;
+}
+fitScreen();
 
 export const UI = {
   bg: 0x15161a,

@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { W, H } from './core/theme';
+import { W, H, fitScreen } from './core/theme';
 import { TitleScene } from './scenes/TitleScene';
 import { WorldsScene } from './scenes/WorldsScene';
 import { LevelsScene } from './scenes/LevelsScene';
@@ -25,6 +25,25 @@ const game = new Phaser.Game({
   input: { activePointers: 2 },
   scene: [TitleScene, WorldsScene, LevelsScene, GameScene, GalleryScene, TutorialScene, ConcertScene, WorkshopScene],
 });
+
+// O ecrã pode mudar de altura (a barra do browser esconde-se, o telemóvel entra em ecrã inteiro): nos menus o jogo
+// redesenha-se logo; a meio de um nível espera pelo ecrã seguinte. Com o teclado aberto não se mede nada.
+const typing = () => /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName ?? '') || !!document.querySelector('.folha');
+const refit = () => {
+  if (typing()) return false;
+  const grew = fitScreen();
+  if (game.scale.getParentBounds() || grew) { if (grew) game.scale.setGameSize(W, H); game.scale.refresh(); }   // medir primeiro a janela, só depois encaixar
+  return grew;
+};
+let settle = 0;
+window.addEventListener('resize', () => {
+  clearTimeout(settle);
+  settle = window.setTimeout(() => {
+    const on = game.scene.getScenes(true)[0], key = on?.scene.key;
+    if (on && ['Title', 'Worlds', 'Levels', 'Tutorial'].includes(key) && refit()) on.scene.restart(on.sys.settings.data);
+  }, 260);
+});
+game.events.once('poststep', () => { for (const s of game.scene.scenes) s.events.on('shutdown', refit); });
 
 // útil para depuração no browser
 (window as any).__game = game;

@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { W, H, UI, FONT, FONT_HEAD, toHex, lighten, brandAt } from '../core/theme';
+import { W, H, ST, SB, MID, UI, FONT, FONT_HEAD, toHex, lighten, brandAt } from '../core/theme';
 import { button, gradText, label, roundBtn, Btn } from '../core/ui';
 import { Maze, DIRS, OPP, canPass, neighbor, pathTo, distFrom } from '../core/maze';
 import { mulberry32, shuffle } from '../core/rng';
@@ -174,8 +174,8 @@ export class GameScene extends Phaser.Scene {
       const g = this.add.graphics(), pw = text.displayWidth + 44;
       g.fillStyle(0x15161a, 0.9); g.fillRoundedRect(-pw / 2, -25, pw, 50, 25);
       g.fillGradientStyle(UI.g1, UI.g3, UI.g1, UI.g3, 1); g.fillRect(-pw / 2 + 24, 20, pw - 48, 3);
-      tag = this.add.container(W / 2, 330, [g, text]).setDepth(32).setAlpha(0);
-      this.tweens.add({ targets: tag, alpha: 1, y: 318, duration: 380, ease: 'Cubic.Out' });
+      tag = this.add.container(W / 2, ST + 330, [g, text]).setDepth(32).setAlpha(0);
+      this.tweens.add({ targets: tag, alpha: 1, y: ST + 318, duration: 380, ease: 'Cubic.Out' });
       this.tweens.add({ targets: tag, alpha: 0, delay: 5200, duration: 600, onComplete: () => tag?.destroy() });
     };
     this.events.once('shutdown', music.onNow(announce));
@@ -227,14 +227,14 @@ export class GameScene extends Phaser.Scene {
     const root = this.add.container(0, 0).setDepth(170);
     const dim = this.add.rectangle(W / 2, H / 2, W, H, 0x05060b, 0.72).setInteractive();
     const g = this.add.graphics();
-    g.fillStyle(0x1e2025, 0.97); g.fillRoundedRect(60, 340, W - 120, 660, 34);
-    g.lineStyle(3, UI.line, 1); g.strokeRoundedRect(60, 340, W - 120, 660, 34);
-    g.fillGradientStyle(UI.g1, UI.g3, UI.g1, UI.g3, 1); g.fillRect(100, 466, W - 200, 5);
-    const title = gradText(this, W / 2, 410, head, 56);
-    const body = this.add.text(W / 2, 500, text, { fontFamily: FONT, fontSize: '30px', color: '#eceef3', align: 'center', wordWrap: { width: W - 200 }, lineSpacing: 8 }).setOrigin(0.5, 0);
+    g.fillStyle(0x1e2025, 0.97); g.fillRoundedRect(60, MID + 340, W - 120, 660, 34);
+    g.lineStyle(3, UI.line, 1); g.strokeRoundedRect(60, MID + 340, W - 120, 660, 34);
+    g.fillGradientStyle(UI.g1, UI.g3, UI.g1, UI.g3, 1); g.fillRect(100, MID + 466, W - 200, 5);
+    const title = gradText(this, W / 2, MID + 410, head, 56);
+    const body = this.add.text(W / 2, MID + 500, text, { fontFamily: FONT, fontSize: '30px', color: '#eceef3', align: 'center', wordWrap: { width: W - 200 }, lineSpacing: 8 }).setOrigin(0.5, 0);
     body.setScale(Math.min(1, 355 / body.height)); // textos compridos encolhem em vez de passar por baixo do botão
     root.add([dim, g, title, body]);
-    root.add(button(this, W / 2, 928, 420, 100, t('Entendi'), () => {
+    root.add(button(this, W / 2, MID + 928, 420, 100, t('Entendi'), () => {
       try { localStorage.setItem(key, '1'); } catch { /* ok */ }
       root.destroy(); this.time.delayedCall(60, done);
     }, 'primary', 36));
@@ -246,32 +246,32 @@ export class GameScene extends Phaser.Scene {
     const { wd, def } = this;
     const top = this.add.graphics().setDepth(29);
     top.fillGradientStyle(0x0a0b10, 0x0a0b10, 0x0a0b10, 0x0a0b10, 0.8, 0.8, 0, 0);
-    top.fillRect(0, 0, W, 330);
+    top.fillRect(0, 0, W, 330 + ST);
     const bot = this.add.graphics().setDepth(29);
     bot.fillGradientStyle(0x0a0b10, 0x0a0b10, 0x0a0b10, 0x0a0b10, 0, 0, 0.42, 0.42);
-    bot.fillRect(0, H - 420, W, 420);
+    bot.fillRect(0, H - SB - 420, W, 420 + SB);
 
-    this.add.text(W / 2, 54, wd.name.toUpperCase(), { fontFamily: FONT, fontSize: '22px', color: toHex(lighten(wd.pal.accent, 0.35)), fontStyle: 'bold' }).setOrigin(0.5).setDepth(30).setStyle({ letterSpacing: 5 } as any);
-    const heading = this.add.text(W / 2, 96, this.custom ? `✎ ${def.title}` : `${def.bonus ? t('★ Bónus') : t('Nível {0}', this.li + 1)} · ${def.title}`, { fontFamily: FONT, fontSize: '30px', color: '#fff', fontStyle: 'bold' }).setOrigin(0.5).setDepth(30);
+    this.add.text(W / 2, ST + 54, wd.name.toUpperCase(), { fontFamily: FONT, fontSize: '22px', color: toHex(lighten(wd.pal.accent, 0.35)), fontStyle: 'bold' }).setOrigin(0.5).setDepth(30).setStyle({ letterSpacing: 5 } as any);
+    const heading = this.add.text(W / 2, ST + 96, this.custom ? `✎ ${def.title}` : `${def.bonus ? t('★ Bónus') : t('Nível {0}', this.li + 1)} · ${def.title}`, { fontFamily: FONT, fontSize: '30px', color: '#fff', fontStyle: 'bold' }).setOrigin(0.5).setDepth(30);
     heading.setScale(Math.min(1, (W - 290) / heading.width));
     this.lightG = this.add.graphics().setDepth(30);
-    this.lightTxt = this.add.text(W / 2, 135, '', { fontFamily: FONT, fontSize: '18px', color: '#ffffff', fontStyle: 'bold', stroke: '#05060b', strokeThickness: 4 }).setOrigin(0.5).setDepth(30);
+    this.lightTxt = this.add.text(W / 2, ST + 135, '', { fontFamily: FONT, fontSize: '18px', color: '#ffffff', fontStyle: 'bold', stroke: '#05060b', strokeThickness: 4 }).setOrigin(0.5).setDepth(30);
 
-    button(this, 70, 70, 100, 70, '‹', () => this.leave(), 'ghost', 40).setDepth(31);
-    const snd = button(this, W - 80, 70, 120, 70, save.mute ? '♪ off' : '♪ on', () => {
+    button(this, 70, ST + 70, 100, 70, '‹', () => this.leave(), 'ghost', 40).setDepth(31);
+    const snd = button(this, W - 80, ST + 70, 120, 70, save.mute ? '♪ off' : '♪ on', () => {
       sfx.setMute(!save.mute); snd.txt.setText(save.mute ? '♪ off' : '♪ on');
     }, 'ghost', 26).setDepth(31);
 
-    this.rosaTxt = this.add.text(50, 176, '', { fontFamily: FONT, fontSize: '30px', color: '#ff9ecb', fontStyle: 'bold' }).setOrigin(0, 0.5).setDepth(30);
-    this.movesTxt = this.add.text(W - 50, 176, '', { fontFamily: FONT, fontSize: '25px', color: '#fff', fontStyle: 'bold' }).setOrigin(1, 0.5).setDepth(30);
+    this.rosaTxt = this.add.text(50, ST + 176, '', { fontFamily: FONT, fontSize: '30px', color: '#ff9ecb', fontStyle: 'bold' }).setOrigin(0, 0.5).setDepth(30);
+    this.movesTxt = this.add.text(W - 50, ST + 176, '', { fontFamily: FONT, fontSize: '25px', color: '#fff', fontStyle: 'bold' }).setOrigin(1, 0.5).setDepth(30);
     this.pips = this.add.graphics().setDepth(30);
     this.guardPips = this.add.graphics().setDepth(30);
-    if (this.autoShift && !def.concert) label(this, W / 2, 168, ['jardim', 'b612'].includes(this.wd.id) ? t('sebes mudam') : t('paredes mudam'), 17, UI.textDim as string).setDepth(30);
+    if (this.autoShift && !def.concert) label(this, W / 2, ST + 168, ['jardim', 'b612'].includes(this.wd.id) ? t('sebes mudam') : t('paredes mudam'), 17, UI.textDim as string).setDepth(30);
 
     // rodapé: três botões numa linha; o joystick fica por cima deles
-    this.hintBtn = button(this, 175, H - 70, 300, 88, t('Vagalume ✦{0}', HINTS), () => this.useHint(), 'primary', 28).setDepth(31);
-    button(this, 385, H - 70, 100, 88, '◎', () => this.toggleView(), 'ghost', 38).setDepth(31);
-    button(this, 575, H - 70, 220, 88, t('Reiniciar'), () => this.retry(), 'ghost', 24).setDepth(31);
+    this.hintBtn = button(this, 175, H - SB - 70, 300, 88, t('Vagalume ✦{0}', HINTS), () => this.useHint(), 'primary', 28).setDepth(31);
+    button(this, 385, H - SB - 70, 100, 88, '◎', () => this.toggleView(), 'ghost', 38).setDepth(31);
+    button(this, 575, H - SB - 70, 220, 88, t('Reiniciar'), () => this.retry(), 'ghost', 24).setDepth(31);
     this.buildPad();
     this.buildMech();
     this.buildBlow();
@@ -279,7 +279,7 @@ export class GameScene extends Phaser.Scene {
 
   /** A barra de luz (com o gradiente de assinatura; âmbar e vermelho quando está a acabar). */
   private drawLight() {
-    const g = this.lightG, x = 24, y = 122, w = W - 48, h = 26;
+    const g = this.lightG, x = 24, y = ST + 122, w = W - 48, h = 26;
     this.lightShown += (this.light / this.lightMax - this.lightShown) * 0.18;
     const f = Math.max(0, Math.min(1, this.lightShown)), end = x + 3 + (w - 6) * f;
     const low = this.light <= this.lightMax * LOW, beat = low ? 0.5 + 0.5 * Math.sin(this.time.now / 130) : 0;
@@ -305,14 +305,14 @@ export class GameScene extends Phaser.Scene {
   private buildBlow() {
     const kind = this.m.barriers?.[0]?.kind;
     if (!kind) return;
-    const x = 88, y = H - 495, E = ELEMENTS[kind];
+    const x = 88, y = H - SB - 495, E = ELEMENTS[kind];
     this.blowRing = this.add.graphics().setDepth(30).setPosition(x, y).setVisible(false);
     this.blowRing.lineStyle(6, E.hex, 0.95); this.blowRing.strokeCircle(0, 0, 72);
     this.tweens.add({ targets: this.blowRing, scale: 1.09, alpha: 0.5, duration: 520, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
     // no botão vê-se logo quanta luz custa
     this.blowBtn = roundBtn(this, x, y, 64, `−${E.cost}`, t('Soprar'), () => this.blow(), 40).setDepth(31).setVisible(false);
     this.blowBtn.txt.setColor(E.color);
-    this.blowTip = this.add.text(W / 2, this.def.concert ? 346 : 268, E.tip, { fontFamily: FONT, fontSize: '22px', color: E.color, fontStyle: 'bold', stroke: '#05060b', strokeThickness: 5 }).setOrigin(0.5).setDepth(30).setVisible(false);
+    this.blowTip = this.add.text(W / 2, ST + (this.def.concert ? 346 : 268), E.tip, { fontFamily: FONT, fontSize: '22px', color: E.color, fontStyle: 'bold', stroke: '#05060b', strokeThickness: 5 }).setOrigin(0.5).setDepth(30).setVisible(false);
   }
 
   private refreshBlow() {
@@ -431,12 +431,12 @@ export class GameScene extends Phaser.Scene {
     this.mechPips = this.add.graphics().setDepth(30);
     const mech = this.m.mech;
     if (!mech) return;
-    this.mechTxt = this.add.text(W / 2, 232, '', { fontFamily: FONT, fontSize: '22px', color: '#ffffff', fontStyle: 'bold', stroke: '#05060b', strokeThickness: 5 }).setOrigin(0.5).setDepth(30);
+    this.mechTxt = this.add.text(W / 2, ST + 232, '', { fontFamily: FONT, fontSize: '22px', color: '#ffffff', fontStyle: 'bold', stroke: '#05060b', strokeThickness: 5 }).setOrigin(0.5).setDepth(30);
     const ACT: Record<string, [string, string, number]> = { ice: ['🔥' + BRASAS, t('Brasa'), 34], rings: ['⟳', t('Rodar'), 50], page: ['⇄', t('Virar'), 50], tide: ['⏳', t('Esperar'), 40], beat: ['⏳', t('Esperar'), 40], sun: ['↻', t('Girar'), 52], echo: ['⏳', t('Esperar'), 40], roots: ['⏳', t('Esperar'), 40], glitch: ['⚡', t('Glitch'), 36] };
     const act = ACT[mech];
     if (!act) return;
-    this.actionBtn = roundBtn(this, W - 88, H - 345, 66, act[0], act[1], () => this.action(), act[2]).setDepth(31);
-    const ring = this.add.graphics().setDepth(30).setPosition(W - 88, H - 345);
+    this.actionBtn = roundBtn(this, W - 88, H - SB - 345, 66, act[0], act[1], () => this.action(), act[2]).setDepth(31);
+    const ring = this.add.graphics().setDepth(30).setPosition(W - 88, H - SB - 345);
     for (let i = 0; i < 40; i++) { const a0 = (i / 40) * Math.PI * 2; ring.lineStyle(5, brandAt(0.5 - 0.5 * Math.cos(a0)), 0.9); ring.beginPath(); ring.arc(0, 0, 74, a0, a0 + 0.18); ring.strokePath(); }
     this.tweens.add({ targets: ring, scale: 1.07, alpha: 0.55, duration: 850, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
   }
@@ -496,12 +496,13 @@ export class GameScene extends Phaser.Scene {
   }
 
   // ───────────────────────── Joystick de vidro ─────────────────────────
-  private pad = { cx: W / 2, cy: H - 335, r: 150, id: -1, dir: -1, kx: 0, ky: 0 };
+  private pad = { cx: W / 2, cy: H - SB - 335, r: 150, id: -1, dir: -1, kx: 0, ky: 0 };
   private padSince = 0;
   private padArrows: Phaser.GameObjects.Graphics[] = [];
   private padKnob!: Phaser.GameObjects.Graphics;
 
   private buildPad() {
+    this.pad.cy = H - SB - 335; // a altura do ecrã pode ter mudado desde o nível anterior
     const { cx, cy, r } = this.pad;
     const base = this.add.graphics().setDepth(31);
     base.fillStyle(0x0a0b10, 0.34); base.fillCircle(cx, cy, r);
@@ -584,7 +585,7 @@ export class GameScene extends Phaser.Scene {
       const gap = 22, x0 = W / 2 - ((n - 1) * gap) / 2;
       for (let i = 0; i < n; i++) {
         this.pips.fillStyle(i < done ? this.wd.pal.accent : UI.line, 1);
-        this.pips.fillCircle(x0 + i * gap, 193, 7);
+        this.pips.fillCircle(x0 + i * gap, ST + 193, 7);
       }
     }
     // ritmo dos guardas: quando só falta um ponto, o teu próximo passo faz os guardas mexerem-se
@@ -603,7 +604,7 @@ export class GameScene extends Phaser.Scene {
     const done = this.duel ? this.duel.guardCount : this.moves % gp;
     const dazzled = this.stun.some((v) => v > 0);
     stage.setGuardsArmed(done === gp - 1 && (this.duel?.playing ?? true));
-    for (let i = 0; i < gp; i++) { this.guardPips.fillStyle(dazzled ? 0xffd45a : i < done ? 0xff3040 : UI.line, 1); this.guardPips.fillCircle(W - 50 - (gp - 1 - i) * 26, 206, 8); }
+    for (let i = 0; i < gp; i++) { this.guardPips.fillStyle(dazzled ? 0xffd45a : i < done ? 0xff3040 : UI.line, 1); this.guardPips.fillCircle(W - 50 - (gp - 1 - i) * 26, ST + 206, 8); }
   }
 
   /** Concerto: um tempo em que os guardas andam; os ofuscados vão despertando. */
@@ -640,7 +641,7 @@ export class GameScene extends Phaser.Scene {
       this.actionBtn!.txt.setText('🔥' + this.brasas);
       this.actionBtn!.setAlpha(this.brasas > 0 ? 1 : 0.45);
       this.mechTxt.setText(this.armed ? t('Brasa pronta: o próximo passo derrete o chão') : t('Os aros mostram onde vais parar')).setColor(this.armed ? '#ffc457' : '#cfeaff');
-      if (this.armed) { g.lineStyle(6, 0xffc457, 0.95); g.strokeCircle(W - 88, H - 345, 84); }
+      if (this.armed) { g.lineStyle(6, 0xffc457, 0.95); g.strokeCircle(W - 88, H - SB - 345, 84); }
     } else if (m.mech === 'rings') {
       stage.setRingTarget(ringTarget(m, this.idx));
       const inner = ringTarget(m, this.idx) === 2;
@@ -667,7 +668,7 @@ export class GameScene extends Phaser.Scene {
       const open = m.gates!.filter((x) => sealOpen(this.w, x.id)).length, on = itemAt(m, this.idx)?.kind === 'mirror';
       this.mechTxt.setText(t('☀ Selos acesos {0}/{1}', open, m.gates!.length) + (on ? t('  ·  carrega em Girar') : '')).setColor(on ? '#ffe28a' : '#ffd9a0');
       this.actionBtn!.setAlpha(on ? 1 : 0.4);
-      if (on) { g.lineStyle(6, 0xffd45a, 0.95); g.strokeCircle(W - 88, H - 345, 84); }
+      if (on) { g.lineStyle(6, 0xffd45a, 0.95); g.strokeCircle(W - 88, H - SB - 345, 84); }
     } else if (m.mech === 'echo') {
       const NAMES = [t('azul'), t('fúcsia'), t('dourado')], COL = ['#8ab4ff', '#ff8ae6', '#ffd47a'];
       const busy = m.gates!.map((x) => ({ id: x.id, c: echoTimer(this.w, x.id) })).filter((x) => x.c > 0).sort((a, b) => a.c - b.c);
@@ -682,7 +683,7 @@ export class GameScene extends Phaser.Scene {
       const n = chargesOf(this.w);
       this.actionBtn!.txt.setText('⚡' + n); this.actionBtn!.setAlpha(n ? 1 : 0.45);
       this.mechTxt.setText(this.armed ? t('Glitch pronto: vai contra uma parede') : t('Blocos {0} abertos  ·  ⚡{1}', phaseOf(this.w) ? t('ciano') : t('magenta'), n)).setColor(this.armed ? '#ffe14a' : phaseOf(this.w) ? '#7ae8ff' : '#ff8ae6');   // estado 0 fecha os ciano (grupo 0): abertos estão os magenta
-      if (this.armed) { g.lineStyle(6, 0xff4fd8, 0.95); g.strokeCircle(W - 88, H - 345, 84); }
+      if (this.armed) { g.lineStyle(6, 0xff4fd8, 0.95); g.strokeCircle(W - 88, H - SB - 345, 84); }
     } else if (m.mech === 'stars') {
       const sets = [...new Set(m.gates!.map((x) => x.id))].sort();
       this.mechTxt.setText(sets.map((c) => { const p = progressOf(this.w, c), n = starCount(m, c), name = c ? t('azul') : t('dourada'); return p >= n ? t('★ {0}: ponte feita', name) : t('★ {0}: próxima {1} de {2}', name, p + 1, n); }).join('  ·  ')).setColor('#fff0b8');
@@ -740,8 +741,8 @@ export class GameScene extends Phaser.Scene {
       const dpad = Math.hypot(p.x - P.cx, p.y - P.cy);
       if (dpad < 34) { centre(); return; }                          // centro do joystick
       if (dpad <= P.r + 30) return;                                  // resto do joystick
-      if (Math.hypot(p.x - 84, p.y - (H - 350)) < 52) { centre(); return; }   // bússola
-      if (p.y < 232 || p.y > H - 120) return;                        // cabeçalho e rodapé
+      if (Math.hypot(p.x - 84, p.y - (H - SB - 350)) < 52) { centre(); return; }   // bússola
+      if (p.y < ST + 232 || p.y > H - SB - 120) return;                        // cabeçalho e rodapé
       if (this.input.hitTestPointer(p).length) return;               // botões
       this.camPtrs.set(p.id, { x: p.x, y: p.y });
     });
@@ -771,7 +772,7 @@ export class GameScene extends Phaser.Scene {
     // dica única, nas primeiras vezes
     let seen = false; try { seen = !!localStorage.getItem('uliduli_camhint'); } catch { /* ok */ }
     if (!seen) {
-      this.camHint = this.add.text(W / 2, 262, t('Arrasta o mapa para o virar  ·  toca no centro do joystick para centrar'), { fontFamily: FONT, fontSize: '20px', color: '#cfe0ff', stroke: '#05060b', strokeThickness: 5, align: 'center', wordWrap: { width: W - 90 } }).setOrigin(0.5).setDepth(30).setAlpha(0);
+      this.camHint = this.add.text(W / 2, ST + 262, t('Arrasta o mapa para o virar  ·  toca no centro do joystick para centrar'), { fontFamily: FONT, fontSize: '20px', color: '#cfe0ff', stroke: '#05060b', strokeThickness: 5, align: 'center', wordWrap: { width: W - 90 } }).setOrigin(0.5).setDepth(30).setAlpha(0);
       this.tweens.add({ targets: this.camHint, alpha: 0.95, duration: 500, delay: 1200, yoyo: true, hold: 4200, onComplete: () => this.camHint?.destroy() });
     }
   }
@@ -779,7 +780,7 @@ export class GameScene extends Phaser.Scene {
   private whyAt = -9999;
 
   private drawCompass() {
-    const g = this.compass, cx = 84, cy = H - 350, r = 38, yaw = stage.camYaw, off = stage.camOffset;
+    const g = this.compass, cx = 84, cy = H - SB - 350, r = 38, yaw = stage.camYaw, off = stage.camOffset;
     g.clear();
     g.fillStyle(0x0a0b10, 0.42); g.fillCircle(cx, cy, r);
     g.lineStyle(3, off > 0.05 ? UI.fuchsia : UI.blue, off > 0.05 ? 0.95 : 0.5); g.strokeCircle(cx, cy, r);
@@ -917,7 +918,7 @@ export class GameScene extends Phaser.Scene {
 
   /** Aviso grande e curto a meio do ecrã. */
   private say(msg: string, color: string) {
-    const t = this.add.text(W / 2, this.duel ? 370 : 290, msg, { fontFamily: FONT_HEAD, fontSize: '40px', color, stroke: '#05060b', strokeThickness: 8, align: 'center' }).setOrigin(0.5).setDepth(40);
+    const t = this.add.text(W / 2, ST + (this.duel ? 370 : 290), msg, { fontFamily: FONT_HEAD, fontSize: '40px', color, stroke: '#05060b', strokeThickness: 8, align: 'center' }).setOrigin(0.5).setDepth(40);
     const quick = /^\d$/.test(msg); // a contagem de entrada vai ao ritmo
     t.setScale(Math.min(1, (W - 30) / t.width));
     this.tweens.add({ targets: t, y: t.y - 20, alpha: 0, delay: quick ? 120 : 1300, duration: quick ? 220 : 600, onComplete: () => t.destroy() });
@@ -1053,7 +1054,7 @@ export class GameScene extends Phaser.Scene {
     }
     const root = this.add.container(0, 0).setDepth(160);
     const dim = this.add.rectangle(W / 2, H / 2, W, H, dark ? 0x040308 : 0x200006, dark ? 0.7 : 0.62).setInteractive();
-    const title = gradText(this, W / 2, 470, { guard: t('APANHADO'), lava: t('QUEIMADO'), tide: t('LEVADO'), beat: t('EXPLODIU'), dark: t('APAGASTE-TE') }[by], dark ? 92 : 120);
+    const title = gradText(this, W / 2, MID + 470, { guard: t('APANHADO'), lava: t('QUEIMADO'), tide: t('LEVADO'), beat: t('EXPLODIU'), dark: t('APAGASTE-TE') }[by], dark ? 92 : 120);
     title.setScale(Math.min(1, (W - 40) / title.width));
     title.setFill({ guard: '#ff2a3d', lava: '#ff7a20', tide: '#3ac8ff', beat: '#ff4fd8', dark: '#ffb040' }[by]);
     const QUIPS = {
@@ -1064,10 +1065,10 @@ export class GameScene extends Phaser.Scene {
       dark: [t('As chamas reacendem-te.'), t('Escolhe melhor a ordem das chamas.'), t('Guarda um Vagalume para o fim.')],
     };
     const quips = [...QUIPS[by], t('Quase. Tenta outra vez.')];
-    const q = this.add.text(W / 2, 580, quips[Math.floor(Math.random() * quips.length)], { fontFamily: FONT, fontSize: '30px', color: '#ffd0d4' }).setOrigin(0.5);
+    const q = this.add.text(W / 2, MID + 580, quips[Math.floor(Math.random() * quips.length)], { fontFamily: FONT, fontSize: '30px', color: '#ffd0d4' }).setOrigin(0.5);
     root.add([dim, title, q]);
-    root.add(button(this, W / 2, 740, 520, 110, t('Tentar outra vez'), () => this.retry(), 'primary', 38));
-    root.add(button(this, W / 2, 880, 520, 90, this.custom ? t('Oficina') : t('Níveis'), () => this.leave(), 'ghost', 30));
+    root.add(button(this, W / 2, MID + 740, 520, 110, t('Tentar outra vez'), () => this.retry(), 'primary', 38));
+    root.add(button(this, W / 2, MID + 880, 520, 90, this.custom ? t('Oficina') : t('Níveis'), () => this.leave(), 'ghost', 30));
     root.setAlpha(0);
     this.tweens.add({ targets: root, alpha: 1, duration: 260, delay: dark ? 700 : 0 });   // deixa ver a chama apagar-se
     this.tweens.add({ targets: title, scale: { from: title.scale * 1.25, to: title.scale }, duration: 320, delay: dark ? 700 : 0, ease: 'Back.Out' });
@@ -1149,8 +1150,8 @@ export class GameScene extends Phaser.Scene {
       if (gone) return;
       gone = true; bar.destroy(); show.toTop(); this.showResult(stars, show);
     };
-    const pref = button(this, W / 2, H - 62, 460, 64, this.stageLabel(), () => { save.stageShow = !save.stageShow; pref.txt.setText(this.stageLabel()); }, 'ghost', 22);
-    bar.add([button(this, W / 2, H - 160, 480, 96, t('Continuar'), done, 'primary', 36), pref]);
+    const pref = button(this, W / 2, H - SB - 62, 460, 64, this.stageLabel(), () => { save.stageShow = !save.stageShow; pref.txt.setText(this.stageLabel()); }, 'ghost', 22);
+    bar.add([button(this, W / 2, H - SB - 160, 480, 96, t('Continuar'), done, 'primary', 36), pref]);
     bar.setAlpha(0); this.tweens.add({ targets: bar, alpha: 1, duration: 300, delay: 500 });
     if (!again) this.time.delayedCall(14000, done);
   }
@@ -1162,7 +1163,7 @@ export class GameScene extends Phaser.Scene {
 
   private showResult(stars: number, show?: Show) {
     const root = this.add.container(0, 0).setDepth(150);
-    const cx = W / 2, cy = 880, cw = 620, ch = 440;
+    const cx = W / 2, cy = H - SB - 400, cw = 620, ch = 440;
     const card = this.add.graphics();
     card.fillStyle(0x14151a, 0.88); card.fillRoundedRect(cx - cw / 2, cy - ch / 2, cw, ch, 36);
     card.lineStyle(3, UI.line, 1); card.strokeRoundedRect(cx - cw / 2, cy - ch / 2, cw, ch, 36);

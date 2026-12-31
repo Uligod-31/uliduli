@@ -38,8 +38,8 @@ window.__foto = async (name, ids, o = {}) => {
   return __medidas;
 };
 /** ecrãs completos (3D + interface): lista de [nome, cena, dados] */
-window.__ecras = async (name, list) => {
-  const W = 520, H = Math.round(W * 16 / 9), cols = Math.min(3, list.length), sheet = document.createElement('canvas');
+window.__ecras = async (name, list, o = {}) => {
+  const gc = document.querySelector('#game canvas'), W = o.w ?? 520, H = Math.round(W * gc.height / gc.width), cols = Math.min(o.cols ?? 3, list.length), sheet = document.createElement('canvas');
   sheet.width = W * cols; sheet.height = H * Math.ceil(list.length / cols); const g = sheet.getContext('2d');
   for (let k = 0; k < list.length; k++) {
     const [id, key, data, n, dpr = 2, after] = list[k];

@@ -1,6 +1,6 @@
 import { MENU, music } from '../audio/player';
 import Phaser from 'phaser';
-import { W, H, UI, FONT, FONT_HEAD, brandAt } from '../core/theme';
+import { W, H, ST, SB, EX, UI, FONT, FONT_HEAD, brandAt } from '../core/theme';
 import { button, gradText, bgGradient, signatureLine } from '../core/ui';
 import { t } from '../core/i18n';
 
@@ -23,6 +23,8 @@ const ROUTE: Pt[] = [[1, 1], [2, 1], [3, 1], [3, 2], [3, 3], [4, 3], [5, 3], [5,
 
 const PX = 40, PY = 170, PW = W - 80, PH = 520;    // painel da ilustração
 const CS = 64;
+/** Num ecrã comprido, a ilustração e o texto descem um pouco: ficam a meio entre o cabeçalho e os botões. */
+const drop = () => ST + Math.round((EX - ST - SB) * 0.4);
 
 export class TutorialScene extends Phaser.Scene {
   private page = 0;
@@ -48,13 +50,13 @@ export class TutorialScene extends Phaser.Scene {
     for (let y = 0; y <= H; y += 60) { grid.beginPath(); grid.moveTo(0, y); grid.lineTo(W, y); grid.strokePath(); }
 
     // cabeçalho
-    this.add.text(W / 2, 52, t('COMO SE JOGA'), { fontFamily: FONT_HEAD, fontSize: '46px', color: '#f4f7ff', fontStyle: 'bold' }).setOrigin(0.5).setStyle({ letterSpacing: 8 } as any);
-    this.pager = this.add.text(W / 2, 100, '', { fontFamily: FONT, fontSize: '20px', color: UI.textDim as string }).setOrigin(0.5);
-    signatureLine(this, 134);
-    button(this, W - 80, 66, 120, 70, '✕', () => this.leave(), 'ghost', 30).setDepth(5);
+    this.add.text(W / 2, ST + 52, t('COMO SE JOGA'), { fontFamily: FONT_HEAD, fontSize: '46px', color: '#f4f7ff', fontStyle: 'bold' }).setOrigin(0.5).setStyle({ letterSpacing: 8 } as any);
+    this.pager = this.add.text(W / 2, ST + 100, '', { fontFamily: FONT, fontSize: '20px', color: UI.textDim as string }).setOrigin(0.5);
+    signatureLine(this, ST + 134);
+    button(this, W - 80, ST + 66, 120, 70, '✕', () => this.leave(), 'ghost', 30).setDepth(5);
 
     // painel da ilustração
-    const panel = this.add.graphics();
+    const panel = this.add.graphics().setY(drop());
     panel.fillStyle(0x0d0e12, 0.92); panel.fillRoundedRect(PX, PY, PW, PH, 30);
     panel.lineStyle(3, UI.line, 1); panel.strokeRoundedRect(PX, PY, PW, PH, 30);
     panel.lineStyle(2, UI.blue, 0.35); panel.strokeRoundedRect(PX + 8, PY + 8, PW - 16, PH - 16, 24);
@@ -62,8 +64,8 @@ export class TutorialScene extends Phaser.Scene {
     this.pages = this.buildPages();
     this.dots = this.add.graphics();
 
-    this.prevBtn = button(this, 190, 1196, 280, 92, t('Anterior'), () => this.go(-1), 'ghost', 28);
-    this.nextBtn = button(this, 530, 1196, 360, 92, t('Seguinte'), () => this.go(1), 'primary', 32);
+    this.prevBtn = button(this, 190, H - SB - 84, 280, 92, t('Anterior'), () => this.go(-1), 'ghost', 28);
+    this.nextBtn = button(this, 530, H - SB - 84, 360, 92, t('Seguinte'), () => this.go(1), 'primary', 32);
 
     this.show(0, 0);
     this.input.on('pointerup', (p: Phaser.Input.Pointer) => {
@@ -98,7 +100,7 @@ export class TutorialScene extends Phaser.Scene {
       this.busy = true;
       this.tweens.add({ targets: old, x: -dir * 120, alpha: 0, duration: 200, ease: 'Sine.In', onComplete: () => old.destroy() });
     }
-    const root = this.add.container(0, 0);
+    const root = this.add.container(0, drop());
     this.root = root;
     const pg = this.pages[n];
     pg.draw(root);
@@ -116,7 +118,7 @@ export class TutorialScene extends Phaser.Scene {
     const g = this.dots; g.clear();
     const N = this.pages.length, gap = 34, x0 = W / 2 - ((N - 1) * gap) / 2;
     for (let i = 0; i < N; i++) {
-      if (i === n) { g.fillStyle(brandAt(i / (N - 1)), 1); g.fillCircle(x0 + i * gap, 1108, 9); } else { g.fillStyle(0x4a4f5e, 1); g.fillCircle(x0 + i * gap, 1108, 5); }
+      if (i === n) { g.fillStyle(brandAt(i / (N - 1)), 1); g.fillCircle(x0 + i * gap, H - SB - 172, 9); } else { g.fillStyle(0x4a4f5e, 1); g.fillCircle(x0 + i * gap, H - SB - 172, 5); }
     }
   }
 

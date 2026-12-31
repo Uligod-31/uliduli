@@ -1,7 +1,7 @@
 // O Concerto do Guardião dentro de um nível: o relógio da música manda nos guardas e nas muralhas de som, e os
 // passos dados no tempo enchem os aplausos até o Uli ter o seu solo.
 import Phaser from 'phaser';
-import { W, UI, FONT } from '../core/theme';
+import { W, ST, UI, FONT } from '../core/theme';
 import { Maze } from '../core/maze';
 import { BeatClock } from '../core/beat';
 import { SoundWall, soundWalls, guardBeats, SWITCH_BARS, GRACE_BARS, SOLO_BARS, SOLO_STEPS, MISS, beatWindow } from '../core/concerto';
@@ -46,7 +46,7 @@ export class Duel {
     this.walls = soundWalls(m, def.seed);
     this.fx = new DuelFx((i, out) => stage.worldPos(i, out), this.walls, GUARDIANS[wd.id], stage.island!.radius, wd.pal.accent);
     stage.setDuel(this.fx);
-    this.title = scene.add.text(W / 2, 266, t('♫  CONCERTO DO GUARDIÃO'), { fontFamily: FONT, fontSize: '19px', fontStyle: 'bold', color: '#ff86e8', stroke: '#05060b', strokeThickness: 5 }).setOrigin(0.5).setDepth(30).setStyle({ letterSpacing: 3 } as any);
+    this.title = scene.add.text(W / 2, ST + 266, t('♫  CONCERTO DO GUARDIÃO'), { fontFamily: FONT, fontSize: '19px', fontStyle: 'bold', color: '#ff86e8', stroke: '#05060b', strokeThickness: 5 }).setOrigin(0.5).setDepth(30).setStyle({ letterSpacing: 3 } as any);
     this.lamps = scene.add.graphics().setDepth(30);
     this.draw();
   }
@@ -113,7 +113,7 @@ export class Duel {
   }
 
   private draw() {
-    const g = this.lamps, y = 292, b = this.last;
+    const g = this.lamps, y = ST + 292, b = this.last;
     g.clear();
     // os tempos do compasso
     const of = b?.of ?? 4;

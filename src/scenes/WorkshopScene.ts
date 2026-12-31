@@ -1,6 +1,6 @@
 // A Oficina: desenhas o teu labirinto com o dedo, experimentas-o e mandas-no a quem quiseres.
 import Phaser from 'phaser';
-import { W, UI, FONT, lighten, darken, brandAt } from '../core/theme';
+import { W, ST, SB, EX, UI, FONT, lighten, darken, brandAt } from '../core/theme';
 import { paintedBg, chromeHeading, button, label, signatureLine, Btn } from '../core/ui';
 import { DIRS, neighbor, Maze } from '../core/maze';
 import { Design, SHAPES, SIZES, CODE_WORLDS, MAX_FLAMES, MAX_GUARDS, PROBLEM_TEXT, solidOf, setWall, randomize, reshape, blank, check, decode } from '../core/workshop';
@@ -23,7 +23,9 @@ const HELP: Record<Tool, string> = {
   guard: t('Toca para pôr ou tirar guardas (até {0})', MAX_GUARDS),
 };
 const SHAPE_NAMES: Record<string, string> = { rect: t('Retângulo'), circle: t('Círculo'), diamond: t('Diamante'), heart: t('Coração'), cross: t('Cruz'), ring: t('Anel') };
-const AREA = { x: 30, y: 332, w: 660, h: 552 };
+/** Zona da grelha: cresce com o ecrã. `foot()` é quanto descem as ferramentas e os botões. */
+const foot = () => EX - SB;
+const AREA = { x: 30, w: 660, get y() { return ST + 332; }, get h() { return 552 + EX - SB - ST; } };
 
 export class WorkshopScene extends Phaser.Scene {
   private d!: Design;
@@ -53,13 +55,13 @@ export class WorkshopScene extends Phaser.Scene {
     this.d = library.draft() ?? blank();
     this.tool = 'dig'; this.last = -1; this.marks = []; this.opts = [];
 
-    chromeHeading(this, W / 2 + 40, 70, t('Oficina'), 390);
-    signatureLine(this, 132);
-    button(this, 100, 70, 140, 80, '‹', () => this.scene.start('Title'), 'ghost', 44);
-    this.nameBtn = button(this, W / 2, 184, 640, 66, '', () => askName(this, this.d.name, (v) => { this.d.name = v; this.changed(); }), 'ghost', 26);
+    chromeHeading(this, W / 2 + 40, ST + 70, t('Oficina'), 390);
+    signatureLine(this, ST + 132);
+    button(this, 100, ST + 70, 140, 80, '‹', () => this.scene.start('Title'), 'ghost', 44);
+    this.nameBtn = button(this, W / 2, ST + 184, 640, 66, '', () => askName(this, this.d.name, (v) => { this.d.name = v; this.changed(); }), 'ghost', 26);
 
     // opções: mundo, forma, tamanho, ritmo e escuridão
-    const opt = (x: number, y: number, w: number, run: () => void) => { const b = button(this, x, y, w, 56, '', run, 'ghost', 19); this.opts.push(b); return b; };
+    const opt = (x: number, y: number, w: number, run: () => void) => { const b = button(this, x, ST + y, w, 56, '', run, 'ghost', 19); this.opts.push(b); return b; };
     opt(190, 252, 320, () => this.cycleWorld());
     opt(530, 252, 320, () => this.cycleTheme());
     opt(98, 312, 164, () => this.cycleShape());
@@ -68,25 +70,25 @@ export class WorkshopScene extends Phaser.Scene {
     opt(622, 312, 164, () => { this.d.dark = !this.d.dark; this.changed(); });
 
     this.board = this.add.graphics();
-    this.status = label(this, W / 2, 912, '', 25, UI.text, true);
-    this.help = label(this, W / 2, 946, '', 19, UI.textDim as string);
+    this.status = label(this, W / 2, foot() + 912, '', 25, UI.text, true);
+    this.help = label(this, W / 2, foot() + 946, '', 19, UI.textDim as string);
 
     // ferramentas
     this.toolG = this.add.graphics();
     TOOLS.forEach(([tool, sign, name], i) => {
-      const x = 66 + i * 117.6, y = 1010;
+      const x = 66 + i * 117.6, y = foot() + 1010;
       this.add.text(x, y - 7, sign, { fontFamily: FONT, fontSize: tool === 'flame' ? '30px' : '36px', color: '#ffffff', fontStyle: 'bold' }).setOrigin(0.5).setDepth(2);
       label(this, x, y + 26, name, 16, '#eceef3').setDepth(2);
       const z = this.add.rectangle(x, y, 110, 82, 0xffffff, 0.001).setInteractive({ useHandCursor: true }).setDepth(3);
       z.on('pointerup', () => { sfx.unlock(); sfx.ui(); this.tool = tool; this.refresh(); });
     });
 
-    button(this, 130, 1112, 216, 76, t('Sortear'), () => { randomize(this.d, 1 + ((Math.random() * 1e9) | 0)); library.origin = ''; this.changed(); sfx.shift(); }, 'ghost', 24);
-    button(this, W / 2, 1112, 216, 76, t('Tapar tudo'), () => { this.d.pass.fill(0); this.tool = 'dig'; this.changed(); sfx.shift(); }, 'ghost', 24);
-    button(this, 590, 1112, 216, 76, t('Os meus'), () => myMazes(this, this.actions()), 'ghost', 24);
-    button(this, 130, 1208, 216, 84, t('Guardar'), () => { const done = this.keep(); this.flash(done ? t('Guardado em «Os meus» ✓') : t('Sem espaço para guardar'), done ? '#4cd08a' : '#ff8a8a'); }, 'ghost', 26);
-    button(this, W / 2, 1208, 216, 84, t('Jogar'), () => { if (this.ready()) this.play(this.d); }, 'primary', 32);
-    button(this, 590, 1208, 216, 84, t('Enviar'), () => { if (this.ready()) { this.keep(); shareDesign(this, this.d); } }, 'ghost', 26);
+    button(this, 130, foot() + 1112, 216, 76, t('Sortear'), () => { randomize(this.d, 1 + ((Math.random() * 1e9) | 0)); library.origin = ''; this.changed(); sfx.shift(); }, 'ghost', 24);
+    button(this, W / 2, foot() + 1112, 216, 76, t('Tapar tudo'), () => { this.d.pass.fill(0); this.tool = 'dig'; this.changed(); sfx.shift(); }, 'ghost', 24);
+    button(this, 590, foot() + 1112, 216, 76, t('Os meus'), () => myMazes(this, this.actions()), 'ghost', 24);
+    button(this, 130, foot() + 1208, 216, 84, t('Guardar'), () => { const done = this.keep(); this.flash(done ? t('Guardado em «Os meus» ✓') : t('Sem espaço para guardar'), done ? '#4cd08a' : '#ff8a8a'); }, 'ghost', 26);
+    button(this, W / 2, foot() + 1208, 216, 84, t('Jogar'), () => { if (this.ready()) this.play(this.d); }, 'primary', 32);
+    button(this, 590, foot() + 1208, 216, 84, t('Enviar'), () => { if (this.ready()) { this.keep(); shareDesign(this, this.d); } }, 'ghost', 26);
 
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => this.touch(p, true));
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => { if (p.isDown) this.touch(p, false); });
@@ -128,8 +130,8 @@ export class WorkshopScene extends Phaser.Scene {
   }
 
   private flash(text: string, color: string) {
-    const t = this.add.text(W / 2, 880, text, { fontFamily: FONT, fontSize: '28px', fontStyle: 'bold', color, backgroundColor: '#15161a', padding: { x: 18, y: 10 } }).setOrigin(0.5).setDepth(20);
-    this.tweens.add({ targets: t, y: 850, alpha: 0, delay: 1400, duration: 500, onComplete: () => t.destroy() });
+    const t = this.add.text(W / 2, foot() + 880, text, { fontFamily: FONT, fontSize: '28px', fontStyle: 'bold', color, backgroundColor: '#15161a', padding: { x: 18, y: 10 } }).setOrigin(0.5).setDepth(20);
+    this.tweens.add({ targets: t, y: foot() + 850, alpha: 0, delay: 1400, duration: 500, onComplete: () => t.destroy() });
   }
 
   private cycleWorld() {
@@ -161,7 +163,7 @@ export class WorkshopScene extends Phaser.Scene {
   private touch(p: Phaser.Input.Pointer, down: boolean) {
     const { k, ox, oy } = this.grid(), d = this.d;
     const fx = (p.x - ox) / k, fy = (p.y - oy) / k, x = Math.floor(fx), y = Math.floor(fy);
-    if (x < 0 || y < 0 || x >= d.cols || y >= d.rows || p.y < 345) { this.last = -1; return; }
+    if (x < 0 || y < 0 || x >= d.cols || y >= d.rows || p.y < ST + 345) { this.last = -1; return; }
     const c = y * d.cols + x, solid = solidOf(d);
     if (solid[c]) { this.last = -1; return; }
     if (this.tool === 'dig') {
@@ -217,7 +219,7 @@ export class WorkshopScene extends Phaser.Scene {
 
     const tg = this.toolG; tg.clear();
     TOOLS.forEach(([tool], i) => {
-      const x = 66 + i * 117.6, y = 1010, on = tool === this.tool;
+      const x = 66 + i * 117.6, y = foot() + 1010, on = tool === this.tool;
       if (on) { tg.fillGradientStyle(UI.g1, UI.g3, UI.g1, UI.g3, 1); tg.fillRect(x - 55, y - 42, 110, 84); }
       else { tg.fillStyle(UI.card, 0.95); tg.fillRect(x - 55, y - 42, 110, 84); }
       tg.lineStyle(2, on ? 0xffffff : UI.line, on ? 0.8 : 1); tg.strokeRect(x - 55, y - 42, 110, 84);

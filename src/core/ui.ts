@@ -43,7 +43,7 @@ export function button(scene: Phaser.Scene, x: number, y: number, w: number, h: 
 export function paintedBg(scene: Phaser.Scene, dim = 0.5) {
   if (!scene.textures.exists('skyArt')) scene.textures.addCanvas('skyArt', drawSky(720));
   if (!scene.textures.exists('frameArt2')) scene.textures.addCanvas('frameArt2', drawFrame(720));
-  scene.add.image(W / 2, H / 2, 'skyArt').setDisplaySize(W, H);
+  scene.add.image(W / 2, H / 2, 'skyArt').setDisplaySize(H * (720 / 1280), H); // enche a altura sem esticar a lua
   scene.add.rectangle(W / 2, H / 2, W, H, 0x05070d, dim);
   scene.add.image(W / 2, H / 2, 'frameArt2').setDisplaySize(W, H).setAlpha(0.85);
 }

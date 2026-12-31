@@ -1,5 +1,5 @@
 ﻿import Phaser from 'phaser';
-import { W, H, UI, FONT, toHex, lighten } from '../core/theme';
+import { W, H, ST, SB, UI, FONT, toHex, lighten } from '../core/theme';
 import { paintedBg, chromeHeading, button, label, signatureLine, enableScroll } from '../core/ui';
 import { getWorld, isUnlocked } from '../worlds';
 import { artFor, levelMaze } from '../art/thumb';
@@ -83,30 +83,30 @@ export class LevelsScene extends Phaser.Scene {
 
     // cabeçalho por cima da lista
     const head = this.add.graphics().setDepth(10);
-    head.fillGradientStyle(0x05070d, 0x05070d, 0x05070d, 0x05070d, 0.97, 0.97, 0.55, 0.55); head.fillRect(0, 0, W, 232);
-    chromeHeading(this, W / 2 + 70, 78, wd.name, 430).setDepth(11);
-    signatureLine(this, 140).setDepth(11);
-    label(this, W / 2, 190, wd.rule, 22, toHex(lighten(wd.pal.accent, 0.3))).setDepth(11).setWordWrapWidth(W - 80);
-    button(this, 110, 80, 160, 80, '‹', () => this.scene.start('Worlds'), 'ghost', 44).setDepth(11);
+    head.fillGradientStyle(0x05070d, 0x05070d, 0x05070d, 0x05070d, 0.97, 0.97, 0.55, 0.55); head.fillRect(0, 0, W, ST + 232);
+    chromeHeading(this, W / 2 + 70, ST + 78, wd.name, 430).setDepth(11);
+    signatureLine(this, ST + 140).setDepth(11);
+    label(this, W / 2, ST + 190, wd.rule, 22, toHex(lighten(wd.pal.accent, 0.3))).setDepth(11).setWordWrapWidth(W - 80);
+    button(this, 110, ST + 80, 160, 80, '‹', () => this.scene.start('Worlds'), 'ghost', 44).setDepth(11);
     const foot = this.add.graphics().setDepth(10);
-    foot.fillGradientStyle(0x05070d, 0x05070d, 0x05070d, 0x05070d, 0, 0, 0.98, 0.98); foot.fillRect(0, H - 96, W, 96);
+    foot.fillGradientStyle(0x05070d, 0x05070d, 0x05070d, 0x05070d, 0, 0, 0.98, 0.98); foot.fillRect(0, H - SB - 96, W, 96 + SB);
     // a banda do mundo, num letreiro opaco por cima da lista; um toque abre a Discoteca
     const pill = this.add.graphics().setDepth(11);
-    const band = label(this, W / 2, H - 40, '', 25, '#eceef3').setDepth(11);
+    const band = label(this, W / 2, H - SB - 40, '', 25, '#eceef3').setDepth(11);
     const playing = () => {
       const n = music.now?.world === wd.id ? music.now : undefined;
       band.setText(`♫  ${n?.mine ? n.title : BANDS[wd.id].band}  ›`).setScale(1).setScale(Math.min(1, (W - 100) / band.width));
       const pw = band.displayWidth + 60;
-      pill.clear(); pill.fillStyle(0x15161a, 0.97); pill.fillRoundedRect(W / 2 - pw / 2, H - 70, pw, 60, 30);
-      pill.lineStyle(2, 0x373a43, 1); pill.strokeRoundedRect(W / 2 - pw / 2, H - 70, pw, 60, 30);
-      pill.fillGradientStyle(UI.g1, UI.g3, UI.g1, UI.g3, 1); pill.fillRect(W / 2 - pw / 2 + 30, H - 15, pw - 60, 3);
+      pill.clear(); pill.fillStyle(0x15161a, 0.97); pill.fillRoundedRect(W / 2 - pw / 2, H - SB - 70, pw, 60, 30);
+      pill.lineStyle(2, 0x373a43, 1); pill.strokeRoundedRect(W / 2 - pw / 2, H - SB - 70, pw, 60, 30);
+      pill.fillGradientStyle(UI.g1, UI.g3, UI.g1, UI.g3, 1); pill.fillRect(W / 2 - pw / 2 + 30, H - SB - 15, pw - 60, 3);
     };
     playing();
     this.events.once('shutdown', music.onNow(playing));
-    const tap = this.add.rectangle(W / 2, H - 40, 480, 72, 0xffffff, 0.001).setDepth(12).setInteractive({ useHandCursor: true });
+    const tap = this.add.rectangle(W / 2, H - SB - 40, 480, 72, 0xffffff, 0.001).setDepth(12).setInteractive({ useHandCursor: true });
     tap.on('pointerup', (p: Phaser.Input.Pointer) => { if (p.getDistance() <= 16) openJukebox(this, wd.id); });
 
     const rows = Math.ceil((wd.levels.length - 1) / 2) + 1;
-    enableScroll(this, list, 270, H - 270 - 80, rows * (CH + GY) + 44);
+    enableScroll(this, list, ST + 270, H - SB - ST - 270 - 80, rows * (CH + GY) + 44);
   }
 }
