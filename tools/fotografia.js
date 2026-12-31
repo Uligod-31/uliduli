@@ -42,12 +42,12 @@ window.__ecras = async (name, list) => {
   const W = 520, H = Math.round(W * 16 / 9), cols = Math.min(3, list.length), sheet = document.createElement('canvas');
   sheet.width = W * cols; sheet.height = H * Math.ceil(list.length / cols); const g = sheet.getContext('2d');
   for (let k = 0; k < list.length; k++) {
-    const [id, key, data, n] = list[k];
+    const [id, key, data, n, dpr = 2, after] = list[k];
     document.getElementById('splash')?.classList.add('hide');
     const a = __game.scene.getScenes(true)[0]; if (a) a.scene.start(key, data); else __game.scene.start(key, data);
     for (let i = 0; i < (n ?? 90); i++) { __run(1); if (i % 4 === 0) await breathe(); }
     const st = __stage, x = (k % cols) * W, y = ((k / cols) | 0) * H; g.fillStyle = '#000'; g.fillRect(x, y, W, H);
-    if (st.mode !== 'off') { st.renderer.setPixelRatio(2); st.composer.setPixelRatio(2); st.sync(true); st.step(0.016); st.render(); g.drawImage(st.el, x, y, W, H); }
+    if (st.mode !== 'off') { after?.(st, __game.scene.getScene(key)); st.renderer.setPixelRatio(dpr); st.composer.setPixelRatio(dpr); st.sync(true); st.step(0.016); st.render(); g.drawImage(st.el, x, y, W, H); }
     window.__t += 16; __game.loop.step(window.__t); g.drawImage(document.querySelector('#game canvas'), x, y, W, H);
     g.fillStyle = '#fff'; g.font = '16px sans-serif'; g.fillText(id, x + 6, y + H - 8);
   }

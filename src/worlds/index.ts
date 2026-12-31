@@ -398,7 +398,7 @@ const viking: WorldDef = {
       { who: 'jarl', text: 'Disseram que ardes. Para os meus convidados é sempre o mesmo fim.' },
     ]),
     lv('Aldeia Adormecida', 8, 10, 'rect', 702, { dyn: 3, loops: 0.05, weather: 'none' }, [{ who: 'jarl', text: 'As runas nas pedras abrem e fecham os portões. Aprende-lhes o ritmo.' }]),
-    lv('Salão das Runas', 9, 12, 'rect', 12811, { dyn: 4, loops: 0.07, guards: 1 }, [{ who: 'jarl', text: 'Os meus Draugr não dormem. Andam de três em três passos teus e cheiram-te a quatro casas.' }]),
+    lv('Salão das Runas', 9, 12, 'rect', 12811, { dyn: 4, loops: 0.07, guards: 1 }, [{ who: 'jarl', text: 'Goza o sossego. Os meus Draugr esperam-te no próximo nível: andam de três em três passos teus e cheiram-te a quatro casas.' }]),
     lv('Fiorde Negro', 9, 12, 'diamond', 2722, { dyn: 3, loops: 0.07, fog: 3.4, guards: 1, weather: 'rain' }, [{ who: 'jarl', text: 'A água é negra e a chuva também. Só os corvos sabem onde acaba o chão.' }]),
     lv('Estaleiro', 10, 13, 'rect', 12813, { dyn: 5, shift: 6, loops: 0.08, guards: 3 }, [{ who: 'jarl', text: 'Aqui construímos os barcos que levam os mortos. Há sempre lugar a bordo.' }]),
     lv('Cume dos Corvos', 11, 14, 'cross', 13823, { dyn: 6, shift: 6, loops: 0.09, fog: 4, guards: 3, weather: 'mist' }, [{ who: 'jarl', text: 'Sobe, pequeno fogo. Lá em cima o vento apaga tudo. Menos a minha raiva.' }]),
@@ -552,7 +552,7 @@ const angelico: WorldDef = {
   levels: [
     lv('Portão de Nuvem', 7, 9, 'rect', 951, {  }, [{ who: 'serafim', text: 'Uma chama no céu! Ninguém sobe com fogo. Deves ser ou muito corajosa ou muito perdida.' }, { who: 'uli', text: 'As duas.' }, { who: 'serafim', text: 'Então entra.' }]),
     lv('Jardim das Harpas', 8, 10, 'rect', 952, { dyn: 3, loops: 0.05 }, [{ who: 'serafim', text: 'As nuvens dissolvem-se e voltam ao som das harpas. Escuta.' }]),
-    lv('Escada de Luz', 9, 12, 'diamond', 12052, { dyn: 3, loops: 0.07, guards: 1 }, [{ who: 'serafim', text: 'Os Anjos Caídos descem de três em três passos teus e cheiram-te a quatro casas.' }]),
+    lv('Escada de Luz', 9, 12, 'diamond', 12052, { dyn: 3, loops: 0.07, guards: 1 }, [{ who: 'serafim', text: 'No próximo degrau esperam os Anjos Caídos: andam de três em três passos teus e cheiram-te a quatro casas.' }]),
     lv('Nevoeiro Dourado', 9, 12, 'rect', 4990, { dyn: 4, shift: 7, loops: 0.07, fog: 3.6, guards: 1 }, [{ who: 'serafim', text: 'A bruma dourada esconde o caminho. Segue o brilho que não é teu.' }]),
     lv('Coro Celestial', 10, 13, 'rect', 8018, { dyn: 5, shift: 6, loops: 0.08, guards: 2 }, [{ who: 'serafim', text: 'O coro canta uma nota só. Quando muda, o caminho muda.' }]),
     lv('Ponte Arco-Íris', 11, 14, 'cross', 1965, { dyn: 6, shift: 6, loops: 0.08, fog: 4, guards: 2 }, [{ who: 'serafim', text: 'Sete cores, sete degraus. Só se atravessa por cima dos medos.' }]),
@@ -590,7 +590,7 @@ const rockstar: WorldDef = {
   levels: [
     lv('Bastidores', 7, 9, 'rect', 971, {  }, [{ who: 'lenda', text: 'Ei, uma chama! Perfeito para o espetáculo. Entras já no encore.' }, { who: 'uli', text: 'Que espetáculo?' }, { who: 'lenda', text: 'O meu último. Dura para sempre.' }]),
     lv('Passagem de Som', 8, 10, 'rect', 972, { dyn: 3, loops: 0.05 }, [{ who: 'lenda', text: 'Cada riff abre uma porta. Cada pausa fecha-a. Toca ao ritmo.' }]),
-    lv('Camarins', 9, 12, 'diamond', 973, { dyn: 3, loops: 0.07, guards: 1 }, [{ who: 'lenda', text: 'Os meus Seguranças andam de três em três passos teus e cheiram-te a quatro casas. Têm óculos escuros. Não os provoques.' }]),
+    lv('Camarins', 9, 12, 'diamond', 973, { dyn: 3, loops: 0.07, guards: 1 }, [{ who: 'lenda', text: 'A seguir apanhas os meus Seguranças: andam de três em três passos teus e cheiram-te a quatro casas. Têm óculos escuros. Não os provoques.' }]),
     lv('Fumo e Strobes', 9, 12, 'rect', 5010, { dyn: 4, shift: 7, loops: 0.07, fog: 3.4, guards: 1 }, [{ who: 'lenda', text: 'Fumo e luzes a piscar. Não vês nada? É o espetáculo.' }]),
     lv('Pit da Multidão', 10, 13, 'rect', 1984, { dyn: 5, shift: 6, loops: 0.08, guards: 2 }, [{ who: 'lenda', text: 'Dez mil pessoas a gritar o teu nome. Mesmo que não saibam qual é.' }]),
     lv('Truss Suspenso', 11, 14, 'cross', 976, { dyn: 6, shift: 6, loops: 0.08, fog: 4, guards: 2 }, [{ who: 'lenda', text: 'Lá em cima, nos holofotes. Cuidado: queimam.' }]),

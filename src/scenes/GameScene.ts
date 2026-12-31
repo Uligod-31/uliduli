@@ -16,6 +16,7 @@ import { sfx } from '../core/audio';
 import { music } from '../audio/player';
 import { save } from '../core/save';
 import { playDialogue } from './dialogue';
+import { preparePortraits } from '../art/thumb';
 import { openStage, songTitle, Show } from './palco';
 import { Duel } from './duel';
 import { STUN_PER_BEAT } from '../core/concerto';
@@ -140,6 +141,7 @@ export class GameScene extends Phaser.Scene {
     this.events.once('shutdown', () => stage.stop());
 
     if (m.haz) stage.setHazard(0);
+    if (!this.skipIntro) preparePortraits(this, [...def.intro, ...(def.outro ?? [])].map((l) => l.who));
     this.buildHud();
     if (def.concert) {
       this.duel = new Duel(this, this.wd, this.li, def, m, {
@@ -264,7 +266,7 @@ export class GameScene extends Phaser.Scene {
     this.movesTxt = this.add.text(W - 50, 176, '', { fontFamily: FONT, fontSize: '25px', color: '#fff', fontStyle: 'bold' }).setOrigin(1, 0.5).setDepth(30);
     this.pips = this.add.graphics().setDepth(30);
     this.guardPips = this.add.graphics().setDepth(30);
-    if (this.autoShift && !def.concert) label(this, W / 2, 168, t('sebes mudam'), 17, UI.textDim as string).setDepth(30);
+    if (this.autoShift && !def.concert) label(this, W / 2, 168, ['jardim', 'b612'].includes(this.wd.id) ? t('sebes mudam') : t('paredes mudam'), 17, UI.textDim as string).setDepth(30);
 
     // rodapé: três botões numa linha; o joystick fica por cima deles
     this.hintBtn = button(this, 175, H - 70, 300, 88, t('Vagalume ✦{0}', HINTS), () => this.useHint(), 'primary', 28).setDepth(31);
@@ -679,7 +681,7 @@ export class GameScene extends Phaser.Scene {
     } else if (m.mech === 'glitch') {
       const n = chargesOf(this.w);
       this.actionBtn!.txt.setText('⚡' + n); this.actionBtn!.setAlpha(n ? 1 : 0.45);
-      this.mechTxt.setText(this.armed ? t('Glitch pronto: vai contra uma parede') : t('Blocos {0} abertos  ·  ⚡{1}', phaseOf(this.w) ? t('magenta') : t('ciano'), n)).setColor(this.armed ? '#ff8ae6' : phaseOf(this.w) ? '#ff8ae6' : '#7ae8ff');
+      this.mechTxt.setText(this.armed ? t('Glitch pronto: vai contra uma parede') : t('Blocos {0} abertos  ·  ⚡{1}', phaseOf(this.w) ? t('ciano') : t('magenta'), n)).setColor(this.armed ? '#ffe14a' : phaseOf(this.w) ? '#7ae8ff' : '#ff8ae6');   // estado 0 fecha os ciano (grupo 0): abertos estão os magenta
       if (this.armed) { g.lineStyle(6, 0xff4fd8, 0.95); g.strokeCircle(W - 88, H - 345, 84); }
     } else if (m.mech === 'stars') {
       const sets = [...new Set(m.gates!.map((x) => x.id))].sort();

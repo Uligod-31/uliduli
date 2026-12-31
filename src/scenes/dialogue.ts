@@ -39,10 +39,15 @@ export function playDialogue(scene: Phaser.Scene, lines: Line[], onDone: () => v
     const pw = 340, ph = 425;
     const img = portraitImage(scene, l.who, pw, ph);
     card.setTexture(plateFor(CHAR_COLORS[l.who]));
+    // enquanto o retrato não chega (primeira vez depois de uma atualização), uma silhueta na cor da personagem
+    const back = scene.add.graphics(), glow = Phaser.Display.Color.IntegerToColor(CHAR_COLORS[l.who]);
+    back.fillStyle(0x0b0d13, 0.96); back.fillRoundedRect(0, 0, pw, ph, 40);
+    for (let k = 6; k > 0; k--) { back.fillStyle(glow.color, 0.045); back.fillEllipse(pw / 2, ph * 0.46, 46 * k, 60 * k); }
+    back.fillStyle(0x05060b, 0.9); back.fillCircle(pw / 2, 165, 62); back.fillRoundedRect(pw / 2 - 112, 245, 224, 160, { tl: 90, tr: 90, bl: 16, br: 16 });
     const frame = scene.add.graphics();
     frame.lineStyle(5, CHAR_COLORS[l.who], 0.95); frame.strokeRoundedRect(0, 0, pw, ph, 40);
     frame.lineStyle(2, 0x05060b, 0.9); frame.strokeRoundedRect(-3, -3, pw + 6, ph + 6, 43);
-    pic = scene.add.container(left ? 40 : W - 40 - pw, 430, [img, frame]);
+    pic = scene.add.container(left ? 40 : W - 40 - pw, 430, [back, img, frame]);
     root.add(pic);
     scene.tweens.add({ targets: pic, y: { from: 470, to: 430 }, alpha: { from: 0, to: 1 }, duration: 260, ease: 'Back.Out' });
     name.setText(CHAR_NAMES[l.who]).setColor(toHex(CHAR_COLORS[l.who]));

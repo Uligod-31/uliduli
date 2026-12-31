@@ -154,6 +154,7 @@ export class Stage {
       fragmentShader: `uniform sampler2D tDiffuse; uniform float time; uniform float pulse; uniform float danger; uniform float grade; uniform float punch; uniform float expo; uniform vec3 shade; uniform float lift; uniform vec2 res; uniform vec2 candle; uniform float cr; uniform float dim; uniform float low; uniform float flash; uniform float warp; varying vec2 vUv;
         float h1(float x){ return fract(sin(x * 91.7) * 43758.5453); }
         float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
+        float lum1(vec3 v){ float l = dot(v, vec3(0.299, 0.587, 0.114)); return l / (0.35 + l); }
         vec3 aces(vec3 v){
           v = mat3(0.59719,0.07600,0.02840, 0.35458,0.90834,0.13383, 0.04823,0.01566,0.83777) * v;
           vec3 a = v * (v + 0.0245786) - 0.000090537, b = v * (0.983729 * v + 0.4329510) + 0.238081;
@@ -168,8 +169,21 @@ export class Stage {
           vec2 off = c * mix(d * 0.005 + pulse * 0.01, d * 0.0012 + pulse * 0.0025, punch) + vec2(warp * 0.018, 0.0);
           vec3 col = texture2D(tDiffuse, uvG).rgb;
           if (punch < 0.5 || warp > 0.004) { col.r = texture2D(tDiffuse, uvG + off).r; col.b = texture2D(tDiffuse, uvG - off).b; }
-          vec3 nb = (texture2D(tDiffuse, vUv + vec2(res.x, 0.0)).rgb + texture2D(tDiffuse, vUv - vec2(res.x, 0.0)).rgb + texture2D(tDiffuse, vUv + vec2(0.0, res.y)).rgb + texture2D(tDiffuse, vUv - vec2(0.0, res.y)).rgb) * 0.25;
-          col = max(col + clamp(col - nb, -0.3, 0.3) * mix(0.7, 0.5, punch), 0.0);
+          vec3 pE = texture2D(tDiffuse, vUv + vec2(res.x, 0.0)).rgb, pW = texture2D(tDiffuse, vUv - vec2(res.x, 0.0)).rgb, pN = texture2D(tDiffuse, vUv + vec2(0.0, res.y)).rgb, pS = texture2D(tDiffuse, vUv - vec2(0.0, res.y)).rgb;
+          vec3 nb = (pE + pW + pN + pS) * 0.25;
+          if (punch < 0.5) col = max(col + clamp(col - nb, -0.3, 0.3) * 0.7, 0.0);
+          else {
+            // nitidez sem auréola: nunca passa do mais claro nem do mais escuro à volta (antes as arestas ganhavam um risco de outra cor)
+            col = clamp(col + (col - nb) * 0.45, min(col, min(min(pE, pW), min(pN, pS))), max(col, max(max(pE, pW), max(pN, pS))));
+            // arestas: onde há um degrau, a cor corre ao longo dele e a escada desaparece
+            vec4 L = vec4(lum1(pE), lum1(pW), lum1(pN), lum1(pS)); vec2 gr = vec2(L.x - L.y, L.z - L.w); float ed = length(gr);
+            if (ed > 0.07 && warp < 0.004) {
+              vec2 tg = vec2(-gr.y, gr.x) / ed * res;
+              vec3 a = texture2D(tDiffuse, vUv + tg * 0.75).rgb, b = texture2D(tDiffuse, vUv - tg * 0.75).rgb, c2 = texture2D(tDiffuse, vUv + tg * 1.75).rgb, d2 = texture2D(tDiffuse, vUv - tg * 1.75).rgb;
+              float wa = 1.0 / (1.0 + dot(a, vec3(0.333))), wb = 1.0 / (1.0 + dot(b, vec3(0.333))), wc = 0.6 / (1.0 + dot(c2, vec3(0.333))), wd = 0.6 / (1.0 + dot(d2, vec3(0.333))), wm = 0.8 / (1.0 + dot(col, vec3(0.333)));
+              col = mix(col, (a * wa + b * wb + c2 * wc + d2 * wd + col * wm) / (wa + wb + wc + wd + wm), smoothstep(0.07, 0.2, ed) * 0.9);
+            }
+          }
           col = mix(col, max((col - 0.32) * 1.14 + 0.32, 0.0), smoothstep(0.05, 0.5, dot(col, vec3(0.333))) * (1.0 - punch));
           col += lift * (1.0 - smoothstep(0.0, 0.32, dot(col, vec3(0.333)))) * (col * 1.2 + 0.012);
           col *= 1.0 - smoothstep(0.2, 0.7, d) * (0.38 + 0.2 * grade);
@@ -350,9 +364,10 @@ export class Stage {
     this.orbit.dive(cb);
   }
 
+  /** Degraus de qualidade: resolução máxima de cada um. Do 3 em diante saem brilhos, sombras e salpicos; no 4 também o clima. */
+  private static readonly STEPS = [DPR_MAX, 1.75, 1.5, 1.25, 1];
   private applyDpr() {
-    const dpr = window.devicePixelRatio || 1;
-    this.renderer.setPixelRatio(this.quality === 0 ? Math.min(dpr, DPR_MAX) : this.quality === 1 ? Math.min(dpr, 1.5) : this.quality === 2 ? Math.min(dpr, 1.25) : 1);
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, Stage.STEPS[this.quality]));
     this.composer.setPixelRatio(this.renderer.getPixelRatio()); this.sync(true);
   }
 
@@ -366,6 +381,7 @@ export class Stage {
 
   private envRT?: THREE.WebGLRenderTarget;
   private clear() {
+    this.lift = 0; this.camera.clearViewOffset();
     this.dropOrbit();
     this.dropConcert();
     this.dropDuel();
@@ -650,8 +666,8 @@ export class Stage {
     this.el.style.display = 'block';
     this.sync(true);
     if (mode === 'title') this.placeCamera(0, true);
-    this.sun.castShadow = mode !== 'title' && this.quality < 2;
-    this.weather.visible = mode !== 'title' && this.quality < 3 && !this.concert;
+    this.sun.castShadow = mode !== 'title' && this.quality < 3;
+    this.weather.visible = mode !== 'title' && this.quality < 4 && !this.concert;
     this.mist.group.visible = mode !== 'title' && !this.concert;
     if (!this.raf) { this.last = performance.now(); this.loop(); }
   }
@@ -683,19 +699,20 @@ export class Stage {
     this.camera.updateProjectionMatrix();
   }
 
-  /** Qualidade adaptativa: se o telemóvel não aguenta, baixa a resolução, depois o bloom e as sombras. Só desce. */
+  /** Qualidade adaptativa: desce um degrau se o telemóvel não aguenta; volta a subir se depois andar folgado (duas tentativas, para não oscilar). */
+  private easy = 0; private climbs = 2;
   private adapt(dt: number) {
-    if (this.frames < 90 || this.quality >= 3) return;
+    if (this.frames < 90) return;
     this.ema += (dt - this.ema) * 0.06;
     this.slow = this.ema > 1 / 34 ? this.slow + 1 : 0;
-    if (this.slow < 100) return;
-    this.slow = 0; this.quality++;
-    const dpr = window.devicePixelRatio || 1;
-    if (this.quality === 1) this.renderer.setPixelRatio(Math.min(dpr, 1.5));
-    else if (this.quality === 2) { this.renderer.setPixelRatio(Math.min(dpr, 1.25)); this.bloom.enabled = false; this.sun.castShadow = false; }
-    else { this.renderer.setPixelRatio(1); this.weather.visible = false; }
-    this.composer.setPixelRatio(this.renderer.getPixelRatio());
-    this.sync(true);
+    this.easy = this.ema < 1 / 52 ? this.easy + 1 : 0;
+    const down = this.slow >= 100 && this.quality < 4, up = this.easy >= 600 && this.quality > 0 && this.climbs > 0;
+    if (!down && !up) return;
+    if (up) this.climbs--;
+    this.slow = this.easy = 0; this.quality += down ? 1 : -1;
+    this.bloom.enabled = this.quality < 3; this.sun.castShadow = this.mode !== 'title' && this.quality < 3;
+    this.weather.visible = this.mode !== 'title' && this.quality < 4 && !this.concert;
+    this.applyDpr();
   }
 
   private loop = () => {
@@ -713,10 +730,21 @@ export class Stage {
   };
   /** Desenha uma imagem (o último passo faz a revelação: exposição, tom, cor e contraste). */
   private shadeTick = 0;
-  render() { this.renderer.shadowMap.needsUpdate = this.shadeTick++ % 2 === 0; flameTime.value = this.t % 600; flamePx.value = sprayPx.value = this.renderer.domElement.height; sprayOn.value = this.quality < 2; this.fx.uniforms.expo.value = this.renderer.toneMappingExposure; this.fx.uniforms.punch.value = this.maze ? 1 : 0; this.composer.render(); }
+  render() { this.renderer.shadowMap.needsUpdate = this.shadeTick++ % 2 === 0; flameTime.value = this.t % 600; flamePx.value = sprayPx.value = this.renderer.domElement.height; sprayOn.value = this.quality < 3; this.fx.uniforms.expo.value = this.renderer.toneMappingExposure; this.fx.uniforms.punch.value = this.maze ? 1 : 0; this.composer.render(); }
 
   private worldPlayer(out: THREE.Vector3) {
     return this.island!.gridPos(this.player.x, this.player.y, out);
+  }
+
+  private lift = 0;
+  /** Quem arrastou a vista e depois anda não perde o Uli: se ele ficar tapado pelos botões ou sair do ecrã, a vista desliza até o mostrar. */
+  private keepUli(dt: number) {
+    const w = this.vw;
+    if (this.mode !== 'game' || this.view !== 'follow' || this.introT < 1 || this.speed < 0.05 || Math.abs(w.px) + Math.abs(w.pz) < 0.02) return;
+    this.camera.updateMatrixWorld();
+    const s = this.worldPlayer(this.tmp).setY(0.35).project(this.camera), x = s.x * 0.5 + 0.5, y = 0.5 - s.y * 0.5;
+    if (x > 0.12 && x < 0.88 && y > 0.24 && y < 0.6) return;
+    const k = Math.exp(-dt * 3.2); w.px *= k; w.pz *= k;
   }
 
   private placeCamera(dt: number, snap = false) {
@@ -769,6 +797,12 @@ export class Stage {
       this.camera.position.x += (Math.random() - 0.5) * s; this.camera.position.y += (Math.random() - 0.5) * s;
     }
     this.camera.lookAt(this.camLook);
+    // vista geral: o labirinto sobe para o espaço livre entre o cabeçalho e o joystick
+    const ease2 = this.introT * this.introT * (3 - 2 * this.introT);
+    const goal = this.mode !== 'game' || this.celebrate > 0 || this.camera.aspect > 0.8 ? 0 : this.view === 'overview' ? 0.115 : 0.115 * (1 - ease2);
+    this.lift = snap ? goal : this.lift + (goal - this.lift) * (1 - Math.exp(-dt * 4));
+    if (this.lift > 0.001) this.camera.setViewOffset(this.w, this.h, 0, this.lift * this.h, this.w, this.h); else if (this.camera.view?.enabled) this.camera.clearViewOffset();
+    this.keepUli(dt);
   }
 
   private stepOrbit(dt: number) {

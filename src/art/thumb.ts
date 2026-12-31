@@ -82,23 +82,25 @@ function finish(key: string) {
   cbs?.forEach((f) => f());
 }
 
-function ensure(scene: Phaser.Scene, key: string, make: () => HTMLCanvasElement, cb: () => void) {
+function ensure(scene: Phaser.Scene, key: string, make: () => HTMLCanvasElement, cb: () => void, first = false) {
   if (scene.textures.exists(key)) { cb(); return; }
   const w = waiting.get(key);
-  if (w) { w.push(cb); return; }
+  // o que está à vista passa à frente das miniaturas que ainda esperam vez
+  const add = (j: Job) => { if (first) queue.unshift(j); else queue.push(j); pump(); };
+  if (w) { w.push(cb); if (first) { const k = queue.findIndex((j) => j.key === key); if (k > 0) queue.unshift(...queue.splice(k, 1)); } return; }
   waiting.set(key, [cb]);
   const tex = scene.textures;
   dbGet(key).then((url) => {
     if (url) {
       const im = new Image();
       im.onload = () => { if (!tex.exists(key)) tex.addImage(key, im); finish(key); };
-      im.onerror = () => { queue.push({ key, make, tex }); pump(); };
+      im.onerror = () => add({ key, make, tex });
       im.src = url;
-    } else { queue.push({ key, make, tex }); pump(); }
+    } else add({ key, make, tex });
   });
 }
 
-function image(scene: Phaser.Scene, key: string, make: () => HTMLCanvasElement, w: number, h: number) {
+function image(scene: Phaser.Scene, key: string, make: () => HTMLCanvasElement, w: number, h: number, first = false) {
   const img = scene.add.image(0, 0, '__DEFAULT').setOrigin(0, 0).setDisplaySize(w, h);
   if (scene.textures.exists(key)) { img.setTexture(key).setDisplaySize(w, h); return img; }
   img.setVisible(false);
@@ -107,7 +109,7 @@ function image(scene: Phaser.Scene, key: string, make: () => HTMLCanvasElement, 
     img.setTexture(key).setDisplaySize(w, h).setVisible(true);
     const a = img.alpha; img.setAlpha(0);
     img.scene.tweens.add({ targets: img, alpha: a, duration: 220 });
-  });
+  }, first);
   return img;
 }
 
@@ -123,7 +125,13 @@ export function worldPreview(scene: Phaser.Scene, wd: WorldDef, size: number) {
   return artFor(scene, m, wd, p.seed, size, size);
 }
 
+const PORTRAIT = { w: 340, h: 425 };
+/** Adianta os retratos de um diálogo enquanto o nível se apresenta, para a moldura nunca aparecer vazia. */
+export function preparePortraits(scene: Phaser.Scene, kinds: CharKind[]) {
+  for (const kind of [...new Set(kinds)].reverse()) ensure(scene, `portrait_${kind}`, () => snap.portrait(kind, Math.round(PORTRAIT.w * S), Math.round(PORTRAIT.h * S)), () => { /* fica em memória */ }, true);
+}
+
 /** Retrato 3D de uma personagem (cacheado). */
 export function portraitImage(scene: Phaser.Scene, kind: CharKind, w: number, h: number) {
-  return image(scene, `portrait_${kind}`, () => snap.portrait(kind, Math.round(w * S), Math.round(h * S)), w, h);
+  return image(scene, `portrait_${kind}`, () => snap.portrait(kind, Math.round(w * S), Math.round(h * S)), w, h, true);
 }

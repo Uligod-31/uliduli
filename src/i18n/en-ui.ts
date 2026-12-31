@@ -11,7 +11,7 @@ export const UI_EN: Record<string, string> = {
   '★ BÓNUS': '★ BONUS', 'abre com ★ {0}/{1}': 'opens at ★ {0}/{1}', 'bloqueado': 'locked', 'CONCERTO DO GUARDIÃO': "GUARDIAN'S CONCERT",
 
   // ───────── jogo: topo e botões ─────────
-  '★ Bónus': '★ Bonus', 'Nível {0}': 'Level {0}', 'sebes mudam': 'hedges move', 'Vagalume ✦{0}': 'Firefly ✦{0}', 'Reiniciar': 'Restart',
+  '★ Bónus': '★ Bonus', 'Nível {0}': 'Level {0}', 'sebes mudam': 'hedges move', 'paredes mudam': 'walls move', 'Vagalume ✦{0}': 'Firefly ✦{0}', 'Reiniciar': 'Restart',
   'LUZ {0}': 'LIGHT {0}', 'Passos {0}  (par {1})': 'Steps {0}  (par {1})', 'Soprar': 'Blow', 'Entendi': 'Got it',
   'Arrasta o mapa para o virar  ·  toca no centro do joystick para centrar': 'Drag the map to turn it  ·  tap the middle of the stick to recentre',
 

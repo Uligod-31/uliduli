@@ -179,6 +179,20 @@ function wallSegments(m: Maze): WSeg[][] {
   return wallSets;
 }
 
+let _chev: THREE.CanvasTexture | undefined;
+/** Setas de luz para cima e para baixo: em qualquer mundo querem dizer «esta parede sobe e desce». */
+function chevrons(): THREE.CanvasTexture {
+  if (_chev) return _chev;
+  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d')!;
+  g.fillStyle = '#747474'; g.fillRect(0, 0, 256, 256); g.lineCap = g.lineJoin = 'round';
+  for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
+    const x = i * 64 + 32, y = j * 64 + 32, s = (i + j) % 2 ? 1 : -1;
+    for (const [w, col] of [[19, '#262626'], [9, '#ffffff']] as const) { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(x - 17, y + 9 * s); g.lineTo(x, y - 9 * s); g.lineTo(x + 17, y + 9 * s); g.stroke(); }
+  }
+  _chev = new THREE.CanvasTexture(c); _chev.wrapS = _chev.wrapT = THREE.RepeatWrapping; _chev.colorSpace = THREE.SRGBColorSpace; _chev.anisotropy = 8;
+  return _chev;
+}
+
 let _slats: THREE.CanvasTexture | undefined;
 /** Luz dos blocos de néon: painéis com caixilho aceso e miolo mais escuro, em vez de uma chapa de cor lisa. */
 function slats(): THREE.CanvasTexture {
@@ -369,14 +383,15 @@ export function buildIsland(m: Maze, pal: Pal, seed: number, planet = false, loo
   // a mesma matéria das paredes fixas (relevo, brilho e luz das chamas), tingida com a cor do mundo para se saber que mexe
   const dynMat = matter(new THREE.MeshStandardMaterial({
     color: new THREE.Color(pal.wall).lerp(new THREE.Color(pal.accent), 0.6).multiplyScalar(1.15), map: stone.map, normalMap: stone.normal, normalScale: new THREE.Vector2(1, 1),
-    roughness: hedgeMat.roughness, metalness: hedgeMat.metalness, envMapIntensity: hedgeMat.envMapIntensity, vertexColors: true, emissive: new THREE.Color(pal.accent), emissiveIntensity: 0.24,
-  }), wk, { crown: true });
+    roughness: hedgeMat.roughness, metalness: hedgeMat.metalness, envMapIntensity: hedgeMat.envMapIntensity, vertexColors: true, emissive: new THREE.Color(pal.accent).lerp(new THREE.Color(0xffffff), 0.1), emissiveMap: chevrons(), emissiveIntensity: 1.25,
+  }), wk);
+  let beat = 1.25;
   // três sinais no topo dizem «esta parede mexe»: flores nos mundos vivos, cravos lapidados nos outros
   const alive = ['stone', 'bark', 'jungle'].includes(wk), signGeo = alive ? blossom() : new THREE.OctahedronGeometry(0.066).scale(1, 0.62, 1).toNonIndexed(); signGeo.computeVertexNormals();
   const blossomMat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: alive, side: alive ? THREE.DoubleSide : THREE.FrontSide, roughness: alive ? 0.7 : 0.18, metalness: alive ? 0 : 0.35, emissive: alive ? 0xffffff : new THREE.Color(pal.accent).lerp(new THREE.Color(0xffffff), 0.5), emissiveIntensity: 0.25 });
   // biblioteca: as paredes que a página troca são fúcsia; quando descem deixam uma marca azul no chão
   const page = m.mech === 'page';
-  if (page) { dynMat.color.set(0xff4fd8); dynMat.emissive.set(0xc8179f); dynMat.emissiveIntensity = 0.5; }
+  if (page) { dynMat.color.set(0xff4fd8); dynMat.emissive.set(0xc8179f); beat = 1.1; }
   // neon: dois conjuntos de blocos, ciano e magenta, que o interruptor troca
   const swap = m.mech === 'glitch';
   const blockMats = swap ? [0x27d3ff, 0xff2bd6].map((c) => matter(new THREE.MeshStandardMaterial({ color: new THREE.Color(c).multiplyScalar(0.55), map: stone.map, normalMap: stone.normal, normalScale: new THREE.Vector2(1.6, 1.6), emissive: new THREE.Color(c), emissiveMap: slats(), emissiveIntensity: 0.62, roughness: 0.35, metalness: 0.2, vertexColors: true }), wk, { crown: true, cover: undefined })) : undefined;
@@ -449,6 +464,7 @@ export function buildIsland(m: Maze, pal: Pal, seed: number, planet = false, loo
       barriers?.update(dt, t);
       rule?.update(dt, t);
       for (const g of marks) (g.material as THREE.MeshBasicMaterial).opacity = g.userData.layer === ringTargetL ? 0.35 + 0.3 * Math.sin(t * 4.5) : 0;
+      dynMat.emissiveIntensity = beat * (0.78 + 0.3 * Math.sin(t * 2.4));
       for (const d of dyn) {
         d.vel += (d.target - d.cur) * 190 * dt;
         d.vel *= Math.exp(-9 * dt);
