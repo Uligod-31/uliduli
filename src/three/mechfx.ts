@@ -4,10 +4,11 @@ import { Maze, DIRS, OPP } from '../core/maze';
 import { hazardAt, hazardIn } from '../core/mech';
 import { mulberry32 } from '../core/rng';
 import { glowTexture, hdr } from './common';
+import { FOAM, Spray, shores } from './spray';
 
 type CellPos = (i: number, out?: THREE.Vector3) => THREE.Vector3;
 
-const NOISE = `
+export const NOISE = `
 float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y); }
@@ -133,6 +134,9 @@ export function buildLavaFx(m: Maze, cellPos: CellPos): LavaFx {
   cells.forEach((c, k) => { cellPos(c, v); mesh.setMatrixAt(k, M.makeTranslation(v.x, 0.014, v.z)); });
   mesh.renderOrder = 1; mesh.frustumCulled = false;
   const target = new Float32Array(n);
+  const drops = new Spray('lava', cells.map((c) => { cellPos(c, v); return { x: v.x, y: 0.1, z: v.z, cell: c }; }), 6);
+  mesh.add(drops.mesh);
+  const idx = new Map(cells.map((c, i) => [c, i])), feed = () => drops.power((c) => heat.getX(idx.get(c)!));
   return {
     mesh,
     set(moves, instant = false) {
@@ -144,7 +148,7 @@ export function buildLavaFx(m: Maze, cellPos: CellPos): LavaFx {
         warn.setX(i, burn ? 0 : left <= k ? 1 : left <= k * 2 + 1 ? 0.42 : 0);
         if (instant) heat.setX(i, burn);
       });
-      warn.needsUpdate = true; heat.needsUpdate = true;
+      warn.needsUpdate = true; heat.needsUpdate = true; if (instant) feed();
       return fresh;
     },
     update(dt, t) {
@@ -154,7 +158,8 @@ export function buildLavaFx(m: Maze, cellPos: CellPos): LavaFx {
         const h = heat.getX(i);
         if (h !== target[i]) { heat.setX(i, target[i] ? Math.min(1, h + dt * 2.2) : Math.max(0, h - dt * 3)); dirty = true; }
       }
-      if (dirty) heat.needsUpdate = true;
+      if (dirty) { heat.needsUpdate = true; feed(); }
+      drops.update(t);
     },
   };
 }
@@ -228,30 +233,42 @@ export function buildHazardFx(m: Maze, cellPos: CellPos): WorldFx {
   const cells: number[] = [];
   m.haz!.group.forEach((g, i) => { if (g) cells.push(i); });
   const n = cells.length, group = new THREE.Group();
-  const geo = new THREE.PlaneGeometry(0.99, 0.99, 8, 8).rotateX(-Math.PI / 2);
+  const geo = new THREE.PlaneGeometry(tide ? 1 : 0.99, tide ? 1 : 0.99, 8, 8).rotateX(-Math.PI / 2);
   const level = new THREE.InstancedBufferAttribute(new Float32Array(n), 1), warn = new THREE.InstancedBufferAttribute(new Float32Array(n), 1), hue = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
   const COLS = [[1.0, 0.08, 0.55], [0.05, 0.55, 1.0], [1.0, 0.75, 0.03]];
   cells.forEach((c, i) => hue.setXYZ(i, ...(COLS[(m.haz!.group[c] - 1) % 3] as [number, number, number])));
   level.setUsage(THREE.DynamicDrawUsage); warn.setUsage(THREE.DynamicDrawUsage);
   geo.setAttribute('aLevel', level); geo.setAttribute('aWarn', warn); geo.setAttribute('aHue', hue);
+  // onde a maré encontra parede ou tábua seca: espuma na margem e salpicos
+  const beach = tide ? shores(m, (c) => m.haz!.group[c] > 0, cells, (c) => cellPos(c), 0.2) : undefined;
+  const shoreA = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4);
+  if (beach) cells.forEach((c, i) => shoreA.setXYZW(i, ...beach.mask.get(c)!));
+  geo.setAttribute('aShore', shoreA);
+  const surf = beach && new Spray('sea', beach.spots, 20);
+  if (surf) group.add(surf.mesh);
+  const kick = new Float32Array(n), idx = new Map(cells.map((c, i) => [c, i]));
   const mat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, uniforms: { time: { value: 0 } },
-    vertexShader: `attribute float aLevel; attribute float aWarn; attribute vec3 aHue; uniform float time; varying vec2 vW; varying vec2 vU; varying float vL; varying float vWn; varying vec3 vC;
-      void main(){ vU = uv; vL = aLevel; vWn = aWarn; vC = aHue; vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.0); vW = w.xz;
+    vertexShader: `attribute vec4 aShore; varying vec4 vS; attribute float aLevel; attribute float aWarn; attribute vec3 aHue; uniform float time; varying vec2 vW; varying vec2 vU; varying float vL; varying float vWn; varying vec3 vC;
+      void main(){ vU = uv; vL = aLevel; vWn = aWarn; vC = aHue; vS = aShore; vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.0); vW = w.xz;
         ${tide ? 'w.y += aLevel * (0.23 + 0.025 * sin(w.x * 4.0 + time * 2.4) * cos(w.z * 3.3 + time * 1.9));' : 'w.y += aLevel * 0.02;'}
         gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: tide
-      ? `uniform float time; varying vec2 vW; varying vec2 vU; varying float vL; varying float vWn; ${NOISE}
+      ? `uniform float time; varying vec4 vS; varying vec2 vW; varying vec2 vU; varying float vL; varying float vWn; ${NOISE} ${FOAM}
         void main(){
           float edge = max(abs(vU.x - 0.5), abs(vU.y - 0.5));
           float f = fbm(vW * 2.2 + vec2(time * 0.35, -time * 0.22));
           float foam = smoothstep(0.55, 0.72, fbm(vW * 5.0 - vec2(time * 0.5)));
-          vec3 water = mix(vec3(0.0, 0.11, 0.3), vec3(0.03, 0.5, 0.68), f) + vec3(0.7) * foam * 0.55;
+          // cristas: riscos finos de espuma que correm com a onda, em vez de manchas
+          float crest = 1.0 - smoothstep(0.0, 0.05, abs(fbm(vec2(vW.x * 1.6 + vW.y * 0.7, vW.y * 4.2) + vec2(time * 0.3, -time * 0.55)) - 0.5));
+          vec3 water = mix(vec3(0.0, 0.035, 0.12), vec3(0.01, 0.2, 0.33), smoothstep(0.25, 0.75, f)) + vec3(0.3, 0.44, 0.5) * crest * (0.25 + 0.6 * f);
+          float lace = shore(vU, vW, vS, time);
+          water = mix(water, vec3(0.6, 0.74, 0.8), lace * 0.85);
           float wet = smoothstep(0.38, 0.5, edge) * 0.85 + 0.2 + 0.18 * smoothstep(0.5, 0.7, f);
           float pulse = 0.5 + 0.5 * sin(time * 7.0);
           vec3 dry = vec3(0.02, 0.28, 0.45) + vWn * vec3(0.5, 0.9, 1.1) * pulse * (0.35 + foam);
           vec3 col = mix(dry, water, smoothstep(0.0, 0.5, vL));
-          float a = mix(wet * 0.75 + vWn * 0.35 * pulse, 0.84, smoothstep(0.0, 0.5, vL));
+          float a = mix(wet * 0.75 + vWn * 0.35 * pulse, 0.92 + lace * 0.07, smoothstep(0.0, 0.5, vL));
           gl_FragColor = vec4(col, a); }`
       : `uniform float time; varying vec2 vW; varying vec2 vU; varying float vL; varying float vWn; varying vec3 vC;
         void main(){
@@ -282,8 +299,10 @@ export function buildHazardFx(m: Maze, cellPos: CellPos): WorldFx {
         const on = hazardAt(m, c, moves) ? 1 : 0;
         const soon = !on && hazardIn(m, m.haz!.group[c], moves) <= (tide ? 2 : 1) ? 1 : 0;
         target[i] = on; warn.setX(i, soon);
+        if (on && level.getX(i) < 0.5 && !instant) kick[i] = 1;
         if (instant) { level.setX(i, on); grow[i] = on; place(i); }
       });
+      if (instant) surf?.power((c) => level.getX(idx.get(c)!) * 0.75);
       warn.needsUpdate = true; level.needsUpdate = true; if (beams) beams.instanceMatrix.needsUpdate = true;
     },
     update(dt, t) {
@@ -292,6 +311,11 @@ export function buildHazardFx(m: Maze, cellPos: CellPos): WorldFx {
       for (let i = 0; i < n; i++) {
         const h = level.getX(i);
         if (h !== target[i]) { const next = target[i] ? Math.min(1, h + dt * 3) : Math.max(0, h - dt * 3); level.setX(i, next); grow[i] = next; place(i); dirty = true; }
+      }
+      if (surf) {
+        for (let i = 0; i < n; i++) if (kick[i] > 0) { kick[i] = Math.max(0, kick[i] - dt * 0.8); dirty = true; }
+        if (dirty) surf.power((c) => { const i = idx.get(c)!; return level.getX(i) * (0.75 + kick[i] * 1.1); });
+        surf.update(t);
       }
       if (dirty) { level.needsUpdate = true; if (beams) beams.instanceMatrix.needsUpdate = true; }
       if (beams) (beams.material as THREE.MeshBasicMaterial).opacity = 0.2 + 0.14 * Math.sin(t * 13);

@@ -6,7 +6,7 @@ import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { Maze } from '../core/maze';
 import { WorldDef } from '../worlds';
 import { buildIsland, Island } from './island';
-import { Scenery, themeFor } from './scenery';
+import { Scenery, sunFor, themeFor } from './scenery';
 import { makeFlame, makePortal, Trail } from './actors';
 import { rotCell } from '../core/mech';
 import { LOW } from '../core/viva';
@@ -23,6 +23,7 @@ import { mix, brandAt } from '../core/theme';
 import { glowSprite, hdr, disposeTree } from './common';
 import { setFire, clearFires, FIRES } from './firelight';
 import { flameTime, flamePx } from './flame';
+import { sprayOn, sprayPx } from './spray';
 
 export type ViewMode = 'follow' | 'overview';
 
@@ -105,6 +106,7 @@ export class Stage {
   private ema = 1 / 60;
   private slow = 0;
   quality = 0;
+  private spot = sunFor();
   private planet = false;
   private giant?: TitleGiant;
   orbit?: OrbitTitle;
@@ -222,11 +224,12 @@ export class Stage {
     { const sh = this.fx.uniforms.shade.value as THREE.Color; sh.set(theme.mid).convertLinearToSRGB(); sh.multiplyScalar(0.055 / Math.max(0.05, sh.r, sh.g, sh.b)); }
     this.renderer.toneMappingExposure = theme.expo ?? 1.4;
 
-    // luzes: sol-chave frontal-esquerda, contra-luz no horizonte
+    // luzes: sol-chave próprio de cada mundo, contra-luz no horizonte
     this.hemi.color.set(mix(theme.mid, 0xffffff, 0.55)); this.hemi.groundColor.set(mix(theme.horizon, 0x553322, 0.4));
     this.sun.color.set(theme.sunC ?? 0xffe2b0);
     const R = this.island.radius + 3;
-    this.sun.position.set(-R * 1.1, R * 1.6, R * 0.9);
+    this.spot = sunFor(theme.kind);
+    { const D = R * 2.15, S = this.spot; this.sun.position.set(S.x * Math.cos(S.h) * D, Math.sin(S.h) * D, S.z * Math.cos(S.h) * D); }
     this.sun.target.position.set(0, 0, 0);
     const cam = this.sun.shadow.camera;
     cam.left = -R * 1.15; cam.right = R * 1.15; cam.top = R * 1.15; cam.bottom = -R * 1.15; cam.near = 1; cam.far = R * 6;
@@ -712,7 +715,7 @@ export class Stage {
     this.render();
   };
   /** Desenha uma imagem (o último passo faz a revelação: exposição, tom, cor e contraste). */
-  render() { flameTime.value = this.t % 600; flamePx.value = this.renderer.domElement.height; this.fx.uniforms.expo.value = this.renderer.toneMappingExposure; this.fx.uniforms.punch.value = this.maze ? 1 : 0; this.composer.render(); }
+  render() { flameTime.value = this.t % 600; flamePx.value = sprayPx.value = this.renderer.domElement.height; sprayOn.value = this.quality < 2; this.fx.uniforms.expo.value = this.renderer.toneMappingExposure; this.fx.uniforms.punch.value = this.maze ? 1 : 0; this.composer.render(); }
 
   private worldPlayer(out: THREE.Vector3) {
     return this.island!.gridPos(this.player.x, this.player.y, out);
@@ -928,7 +931,7 @@ export class Stage {
     this.dark += (this.darkTarget - this.dark) * (1 - Math.exp(-dt * 3));
     const d = this.dark;
     const T = this.th;
-    this.sun.intensity = (T.sunI ?? 2.4) * 1.45 * (1 - 0.55 * d); this.rim.intensity = (T.rimI ?? 1.4) * (1 - 0.45 * d); this.hemi.intensity = (T.hemiI ?? 1.05) * 0.78 * (1 - 0.35 * d) + 0.18 * d;
+    this.sun.intensity = (T.sunI ?? 2.4) * 1.45 * this.spot.gain * (1 - 0.55 * d); this.rim.intensity = (T.rimI ?? 1.4) * (1 - 0.45 * d); this.hemi.intensity = (T.hemiI ?? 1.05) * 0.78 * this.spot.fill * (1 - 0.35 * d) + 0.18 * d;
     this.scene.environmentIntensity = 0.62 * (1 - 0.5 * d) + 0.15 * d;
     this.scenery.setDark(d);
     this.lamp.intensity = ((T.lampI ?? 0.5) * (1 - 0.35 * d) + d * (T.kind === 'angelico' ? 1.6 : 3.1)) * (0.45 + 0.55 * this.lifeCur);

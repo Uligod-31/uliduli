@@ -69,3 +69,49 @@ window.__montado = async (name, kinds, portraits = []) => {
   for (const k of portraits) { g.drawImage(snap.portrait(k, W, H), x, 0); x += W; }
   await fetch('http://127.0.0.1:5199/' + name + '.jpg', { method: 'POST', body: sheet.toDataURL('image/jpeg', 0.92) }).catch(() => 0);
 };
+/** luz do caminho: brilho no ecrã de cada casa do labirinto, vista de cima (média, 10% mais escuras, % de casas abaixo de 0.12) */
+window.__chao = async (id, level = 2, alvo) => {
+  await start({ world: id, level, skipIntro: true }, 30);
+  const st = __stage; st.introT = 1; st.renderer.setPixelRatio(1.5); st.composer.setPixelRatio(1.5); st.sync(true);
+  st.vw.zoom = 1.6; st.vw.pitch = 0.35;
+  for (let i = 0; i < 30; i++) st.step(0.05);
+  const read = () => {
+  st.step(0.001); st.render();
+  const c = document.createElement('canvas'); c.width = st.el.width; c.height = st.el.height; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(st.el, 0, 0);
+  const m = st.maze, L = [];
+  for (let i = 0; i < m.cols * m.rows; i++) {
+    if (m.solid[i]) continue;
+    for (const [ox, oz] of [[0, 0], [0.2, 0.2], [-0.2, 0.2], [0.2, -0.2], [-0.2, -0.2]]) {
+      const p = st.island.cellPos(i); p.x += ox; p.z += oz; p.y = 0; p.project(st.camera);
+      const x = Math.round((p.x * 0.5 + 0.5) * c.width), y = Math.round((0.5 - p.y * 0.5) * c.height);
+      if (x < 1 || y < 1 || x > c.width - 2 || y > c.height - 2) continue;
+      const d = g.getImageData(x - 1, y - 1, 3, 3).data; let s = 0; for (let k = 0; k < 36; k += 4) s += 0.299 * d[k] + 0.587 * d[k + 1] + 0.114 * d[k + 2]; L.push(s / 9 / 255);
+    }
+  }
+  L.sort((a, b) => a - b); const f = (x) => +x.toFixed(3);
+  return { n: L.length, media: f(L.reduce((a, b) => a + b, 0) / L.length), p10: f(L[Math.floor(L.length * 0.1)]), escuras: f(L.filter((x) => x < 0.12).length / L.length) };
+  };
+  let r = read(); if (!alvo) return r;
+  // afina o sol e a luz de enchimento até o caminho ficar tão claro como o alvo { media, p10 }
+  const f0 = st.spot.fill, g0 = st.spot.gain; let k = 0;
+  while (k < 1.2 && (r.media < alvo.media || r.p10 < alvo.p10 * 0.97)) { k += 0.06; st.spot.gain = +(g0 + k * 0.6).toFixed(2); st.spot.fill = +(f0 + k * 0.9).toFixed(2); r = read(); }
+  return { ...r, gain: st.spot.gain, fill: st.spot.fill };
+};
+/** água, tinta, lava e neve em ação, vistas de perto: [mundo, nível, passo da regra] */
+window.__salpicos = async (name, list) => {
+  const W = 480, H = 640, sheet = document.createElement('canvas'); sheet.width = W * list.length; sheet.height = H; const g = sheet.getContext('2d');
+  for (let k = 0; k < list.length; k++) {
+    const [w, level, moves, zoom = 0.8, pitch = 0] = list[k];
+    await start({ world: w, level, skipIntro: true }, 50);
+    const st = __stage; st.introT = 1; st.renderer.setPixelRatio(2); st.composer.setPixelRatio(2); st.sync(true); st.vw.zoom = zoom; st.vw.pitch = pitch;
+    { // aponta a câmara à casa molhada mais ao centro
+      const m = st.maze, wet = m.water ?? (m.haz ? [...m.haz.group.keys()].filter((c) => m.haz.group[c]) : [...m.solid.keys()].filter((c) => !m.solid[c]));
+      const best = wet.map((c) => ({ c, p: st.island.cellPos(c, st.uli.position.clone()) })).sort((a, b) => Math.hypot(a.p.x, a.p.z) - Math.hypot(b.p.x, b.p.z))[0].p;
+      st.vw.px = best.x - st.uli.position.x; st.vw.pz = best.z - st.uli.position.z;
+    }
+    st.setHazard(moves); if (st.maze.lava) st.island.lava.set(moves);
+    for (let i = 0; i < 24; i++) st.step(0.05); st.render();
+    const c = st.el, s = c.width; g.drawImage(c, 0, (c.height - s * H / W) * 0.45, s, s * H / W, k * W, 0, W, H);
+  }
+  await fetch('http://127.0.0.1:5199/' + name + '.jpg', { method: 'POST', body: sheet.toDataURL('image/jpeg', 0.92) }).catch(() => 0);
+};

@@ -3,6 +3,7 @@
 //   __concertos([ids]) joga os Concertos do Guardião até ao fim pela melhor rota, à espera das muralhas
 // Os resultados vão ficando em window.__res (acaba em 'FIM').
 await import('/tools/ensaio.js');
+window.__skipCards(); localStorage.setItem('uliduli_concerto', '1');
 const mech = await import('/src/core/mech.ts'), rules = await import('/src/core/rules.ts'), { WORLDS } = await import('/src/worlds/index.ts');
 const ready = WORLDS.filter((w) => w.ready);
 window.__errs = []; addEventListener('error', (e) => __errs.push(e.message)); addEventListener('unhandledrejection', (e) => __errs.push('P ' + e.reason));

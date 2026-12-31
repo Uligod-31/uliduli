@@ -6,6 +6,8 @@ import {
   smashed, mountOf, ELEPHANT, MONKEY, GAZELLE, echoTimer, echoOpen, ECHO_W, ECHO_K, moonAt, sunAt, painted, phaseOf,
   progressOf, starCount, sealOpen, mirrorBit, traceBeam, SMALL, GIANT,
 } from '../core/rules';
+import { NOISE } from './mechfx';
+import { FOAM, Spray, shores } from './spray';
 import { mulberry32 } from '../core/rng';
 import { glowSprite, hdr, own } from './common';
 import { makeAnimal, Animal, Beast, BEAST_COLOR } from './animals';
@@ -298,17 +300,21 @@ export function buildRuleFx(m: Maze, cellPos: CellPos): RuleFx {
 
   // ───────── Oceano de Tinta: água, tinta e tinteiros ─────────
   const strokes: { k: number; o: THREE.Mesh; cur: number; on: boolean }[] = [];
+  let surf: Spray | undefined;
   if (m.mech === 'ink') {
     const time = { value: 0 };
+    const lake = new Set(m.water!), beach = shores(m, (c) => lake.has(c), m.water!, (c) => cellPos(c), 0.07);
+    surf = new Spray('ink', beach.spots, 14, 0.8); group.add(surf.mesh); const sp = surf; anims.push((_d, t) => sp.update(t));
     const water = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, uniforms: { time },
-      vertexShader: 'varying vec2 vW; varying vec2 vU; uniform float time; void main(){ vU = uv; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xz; w.y += 0.018 * sin(w.x * 6.0 + time * 2.2) * cos(w.z * 5.0 + time * 1.7); gl_Position = projectionMatrix * viewMatrix * w; }',
-      fragmentShader: `uniform float time; varying vec2 vW; varying vec2 vU;
+      vertexShader: 'attribute vec4 aShore; varying vec4 vS; varying vec2 vW; varying vec2 vU; uniform float time; void main(){ vU = uv; vS = aShore; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xz; w.y += 0.018 * sin(w.x * 6.0 + time * 2.2) * cos(w.z * 5.0 + time * 1.7); gl_Position = projectionMatrix * viewMatrix * w; }',
+      fragmentShader: `uniform float time; varying vec4 vS; varying vec2 vW; varying vec2 vU; ${NOISE} ${FOAM}
         void main(){
           float a = sin(vW.x * 7.0 + time * 1.8 + sin(vW.y * 4.0)) * sin(vW.y * 8.0 - time * 1.3 + sin(vW.x * 3.0));
           float foam = smoothstep(0.55, 0.9, a);
           float edge = smoothstep(0.36, 0.5, max(abs(vU.x - 0.5), abs(vU.y - 0.5)));
-          vec3 col = mix(vec3(0.0, 0.16, 0.42), vec3(0.02, 0.62, 0.86), 0.5 + 0.5 * a) + vec3(0.8, 1.0, 1.0) * (foam * 0.75 + edge * 0.5);
+          vec3 col = mix(vec3(0.0, 0.06, 0.24), vec3(0.0, 0.27, 0.52), 0.5 + 0.5 * a) + vec3(0.3, 0.45, 0.5) * (foam * 0.5 + edge * 0.12);
+          col = mix(col, vec3(0.5, 0.7, 0.78), shore(vU, vW, vS, time) * 0.9);
           gl_FragColor = vec4(col, 0.93); }`,
     });
     const inkMat = new THREE.ShaderMaterial({
@@ -324,9 +330,11 @@ export function buildRuleFx(m: Maze, cellPos: CellPos): RuleFx {
           vec3 col = vec3(0.018, 0.012, 0.05) + iris * (smoothstep(0.75, 1.0, swirl) * 0.7 + smoothstep(0.4, 0.52, r) * 1.5);
           gl_FragColor = vec4(col, 0.97); }`,
     });
-    const plane = new THREE.PlaneGeometry(0.99, 0.99, 10, 10).rotateX(-Math.PI / 2);
+    const plane = new THREE.PlaneGeometry(1, 1, 10, 10).rotateX(-Math.PI / 2);
     m.water!.forEach((c, k) => {
-      const wm = new THREE.Mesh(plane, water); cellPos(c, wm.position); wm.position.y = 0.045; wm.renderOrder = 1; group.add(wm);
+      const sea = plane.clone(), mk = beach.mask.get(c)!, sa = new Float32Array(sea.attributes.position.count * 4); for (let i = 0; i < sa.length; i++) sa[i] = mk[i % 4];
+      sea.setAttribute('aShore', new THREE.BufferAttribute(sa, 4));
+      const wm = new THREE.Mesh(sea, water); cellPos(c, wm.position); wm.position.y = 0.045; wm.renderOrder = 1; group.add(wm);
       const o = new THREE.Mesh(plane, inkMat); cellPos(c, o.position); o.position.y = 0.075; o.renderOrder = 2; o.visible = false; group.add(o);
       strokes.push({ k, o, cur: 0, on: false });
     });
@@ -547,6 +555,7 @@ export function buildRuleFx(m: Maze, cellPos: CellPos): RuleFx {
           p.last = c;
         }
       }
+      if (surf) { const dry = new Set(m.water!.filter((_, k) => painted(w, k))); surf.power((c) => (dry.has(c) ? 0 : 0.8)); }   // a tinta acalma a água
       for (const s of strokes) { const on = painted(w, s.k); if (on && !s.on) { spark(cellPos(m.water![s.k]), 0x8a4bea, 14, 0.15); } s.on = on; if (snap) s.cur = on ? 1 : 0; }
       pads.forEach((p, i) => {
         const f = phaseOf(w), want = f * Math.PI;

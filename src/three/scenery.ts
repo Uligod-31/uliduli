@@ -8,6 +8,16 @@ export interface SceneTheme { kind?: string; dali?: boolean; top: number; mid: n
   /** luz e grading (Pequenos Pesadelos): cor/intensidades por mundo */
   grade?: number; sunC?: number; sunI?: number; hemiI?: number; rimI?: number; lampI?: number; lampD?: number; expo?: number; dim?: number }
 
+/** O sol de cada mundo: de que lado vem (x, z), a altura em graus e quanto a luz do céu aclara as sombras.
+ * Do lado do sol pintado no céu e sempre um pouco de frente: por trás, as paredes viradas para o jogador ficavam negras. */
+export interface SunSpot { x: number; z: number; h: number; fill: number; gain: number }
+const SUNS: Record<string, [number, number, number, number, number?]> = {
+  egipto: [-1, 0.3, 38, 1.63, 1.29], b612: [1, 0.55, 45, 1.8, 1.42], jardim: [1, 0.4, 43, 1.78, 1.4], demoniaco: [1, 0.25, 40, 1.47, 1.14], glaciar: [1, 0.4, 40, 1.15], relogio: [1, 0.3, 40, 2, 1.55],
+  biblioteca: [0.8, 0.6, 45, 1.41, 1.11], elfico: [0.9, 0.5, 45, 1.75, 1.3], viking: [1, 0.35, 43, 1.72, 1.37], mandala: [0.9, 0.5, 44, 1.58, 1.25], tinta: [1, 0.55, 45, 2.1, 1.55], neon: [0.8, 0.6, 44, 1.27],
+  galactico: [1, 0.5, 45, 1.95, 1.5], estelar: [0.9, 0.45, 42, 1.25], angelico: [0.8, 0.6, 48, 1.1], animal: [1, 0.25, 38, 1.47, 1.18], rockstar: [-0.8, 0.8, 48, 1.15],
+};
+export function sunFor(id = ''): SunSpot { const [x, z, h, fill, gain = 1] = SUNS[id] ?? [-1.1, 0.9, 48, 1]; const n = Math.hypot(x, z); return { x: x / n, z: z / n, h: (h * Math.PI) / 180, fill, gain }; }
+
 /** Tema do céu/solo de cada mundo (Jardim: crepúsculo dalinesco ouro e verde-azulado). */
 export function themeFor(id: string, pal: Pal): SceneTheme {
   const t = themeFor0(id, pal); t.kind = id; return t;
@@ -90,6 +100,7 @@ export class Scenery {
     const rng = mulberry32(7);
     const c = (x: number) => new THREE.Color(x);
     this.dimBase = theme.dim ?? 1;
+    if (sunFor(theme.kind).x < 0) this.sunDir.x *= -1;   // o brilho no céu fica do lado de onde vem a luz
     this.group.add(this.mist);
     // bruma baixa a rodear a ilha (profundidade e ameaça)
     {
