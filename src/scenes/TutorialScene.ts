@@ -75,6 +75,7 @@ export class TutorialScene extends Phaser.Scene {
     this.events.once('shutdown', () => this.clearAnim());
   }
 
+  goBack() { this.leave(); }
   private leave() {
     if (this.busy) return;
     this.busy = true;
@@ -488,7 +489,7 @@ export class TutorialScene extends Phaser.Scene {
       },
       {
         title: t('Sebes que mudam'),
-        body: t('Em alguns mundos há paredes vivas (as cor-de-rosa) que mudam de sítio a cada poucos passos. As bolinhas no topo contam quantos faltam.\nQuando mudam, a personagem pára: planeia a rota.'),
+        body: t('Em alguns mundos há paredes vivas, marcadas com setas de luz, que mudam de sítio a cada poucos passos. As bolinhas no topo contam quantos faltam.\nQuando mudam, a personagem pára: planeia a rota.'),
         draw: (root) => {
           const dyn: Pt[] = [[4, 1], [6, 3]];
           const skip = new Set(dyn.map((p) => p[0] + ',' + p[1]));
@@ -500,7 +501,8 @@ export class TutorialScene extends Phaser.Scene {
             wall.clear();
             dyn.forEach((p) => {
               const x = mp.cx(p[0]) - CS / 2, y = mp.cy(p[1]) - CS / 2;
-              if (closed) { wall.fillStyle(0x9a2a8a, 1); wall.fillRoundedRect(x + 2, y + 2, CS - 4, CS - 4, 8); wall.fillStyle(UI.fuchsia, 1); wall.fillRoundedRect(x + 2, y + 2, CS - 4, 9, { tl: 8, tr: 8, bl: 0, br: 0 }); }
+              if (closed) { wall.fillStyle(0x9a2a8a, 1); wall.fillRoundedRect(x + 2, y + 2, CS - 4, CS - 4, 8); wall.fillStyle(UI.fuchsia, 1); wall.fillRoundedRect(x + 2, y + 2, CS - 4, 9, { tl: 8, tr: 8, bl: 0, br: 0 });
+                wall.lineStyle(5, 0xffd9f6, 1); for (const k of [0.46, 0.7]) { const cy = y + CS * k; wall.beginPath(); wall.moveTo(x + CS * 0.3, cy + CS * 0.1); wall.lineTo(x + CS * 0.5, cy - CS * 0.08); wall.lineTo(x + CS * 0.7, cy + CS * 0.1); wall.strokePath(); } }
               else { wall.lineStyle(3, UI.fuchsia, 0.8); wall.strokeRoundedRect(x + 6, y + 6, CS - 12, CS - 12, 8); }
             });
           };

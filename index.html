@@ -59,7 +59,12 @@
       if (l === 'en') { document.querySelector('link[rel=manifest]').href = 'manifest-en.webmanifest'; var box = document.querySelector('#splash .box'); document.documentElement.lang = 'en'; for (var n = box.firstChild; n; n = n.nextSibling) if (n.nodeType === 3 && n.textContent.trim()) n.textContent = 'LIGHTING THE FLAME'; }
     })();
   </script>
-  <script type="module" src="/src/main.ts"></script>
+  <script type="module">
+    // primeiro pinta-se a chama, só depois se acorda o jogo (senão o ecrã ficava vazio enquanto ele se montava);
+    // com a página escondida não há imagens a pintar: segue ao fim de um instante
+    new Promise((r) => { requestAnimationFrame(() => setTimeout(r)); setTimeout(r, 250); })
+      .then(() => import('/src/main.ts'));
+  </script>
   <script>
     if ('serviceWorker' in navigator && location.protocol.startsWith('http') && !/^(localhost|127\.|\[::1\])/.test(location.hostname)) {
       window.addEventListener('load', () => navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {}));

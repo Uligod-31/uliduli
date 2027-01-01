@@ -13,6 +13,7 @@ import { Trail } from './actors';
 import { buildPortrait } from './characters3d';
 import { disposeTree, glowTexture } from './common';
 import { noiseNormal } from './pbr';
+import { ProgramKeeper } from './programs';
 
 /** Renderizador "fotográfico": miniaturas 3D (mundos, níveis, galeria) e retratos das personagens. */
 class Snap {
@@ -20,9 +21,11 @@ class Snap {
   private comp?: EffectComposer;
   private pass?: RenderPass;
   private bloom?: UnrealBloomPass;
+  private keeper = new ProgramKeeper(120);
 
   private init() {
-    if (this.r) return;
+    if (this.r && !this.r.getContext().isContextLost()) return;   // se o telemóvel lhe tirou a placa gráfica, faz-se outro
+    this.r?.dispose(); this.keeper.forget();
     this.r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
     this.r.setPixelRatio(1);
     this.r.toneMapping = THREE.ACESFilmicToneMapping;
@@ -42,6 +45,7 @@ class Snap {
     this.comp!.setSize(w, h);
     this.pass!.scene = scene; this.pass!.camera = cam;
     this.comp!.render();
+    this.keeper.hold(r, scene);
     const out = document.createElement('canvas');
     out.width = w; out.height = h;
     const g = out.getContext('2d')!;
@@ -112,7 +116,7 @@ class Snap {
     const { group, center, dist } = buildPortrait(kind);
     scene.add(group);
     // aspeto de ilustração: contorno de tinta + pele/tecido com relevo
-    const inkMat = (th: number) => { const m = new THREE.MeshBasicMaterial({ color: 0x04050a, side: THREE.BackSide }); m.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', `vec3 transformed = position + normal * ${th.toFixed(4)};`); }; return m; };
+    const inkMat = (th: number) => { const m = new THREE.MeshBasicMaterial({ color: 0x04050a, side: THREE.BackSide }); m.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', `vec3 transformed = position + normal * ${th.toFixed(4)};`); }; m.customProgramCacheKey = () => 'tinta' + th.toFixed(4); return m; };
     const th = kind === 'uli' ? 0.006 : 0.022, ink = inkMat(th), hulls: THREE.Mesh[] = [];
     group.traverse((o) => {
       const me = o as THREE.Mesh;

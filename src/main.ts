@@ -13,6 +13,7 @@ import { snap } from './three/snap';
 import { sfx } from './core/audio';
 import { music } from './audio/player';
 import { check, initUpdates } from './core/update';
+import { initBack } from './core/back';
 
 const game = new Phaser.Game({
   type: Phaser.AUTO,
@@ -55,11 +56,15 @@ game.events.once('poststep', () => { for (const s of game.scene.scenes) s.events
 // o jogo atualiza-se sozinho, mas nunca a meio de um nível nem com a Discoteca aberta
 initUpdates({ busy: () => game.scene.isActive('Game') || game.scene.isActive('Concert') || game.scene.isActive('Workshop') || game.scene.isActive('Tutorial') || !!document.querySelector('.folha') || !!document.getElementById('disco') });
 
+// «voltar» do telemóvel sobe um ecrã; e, na app instalada, pede-se ao telemóvel que nunca apague as estrelas para ganhar espaço
+initBack(game);
+if (!matchMedia('(display-mode: browser)').matches) void navigator.storage?.persist?.().catch(() => false);
+
 // uma ligação com um labirinto (#m=ULI1-…) abre a Oficina com ele
 const arrived = () => {
   const code = /^#m=(ULI1-[A-Za-z0-9_-]+)/.exec(location.hash)?.[1];
   if (!code) return;
-  history.replaceState(null, '', location.pathname + location.search);
+  history.replaceState(history.state, '', location.pathname + location.search);
   pending = code;
   open();
 };

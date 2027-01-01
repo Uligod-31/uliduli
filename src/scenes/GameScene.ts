@@ -253,7 +253,7 @@ export class GameScene extends Phaser.Scene {
 
     this.add.text(W / 2, ST + 54, wd.name.toUpperCase(), { fontFamily: FONT, fontSize: '22px', color: toHex(lighten(wd.pal.accent, 0.35)), fontStyle: 'bold' }).setOrigin(0.5).setDepth(30).setStyle({ letterSpacing: 5 } as any);
     const heading = this.add.text(W / 2, ST + 96, this.custom ? `✎ ${def.title}` : `${def.bonus ? t('★ Bónus') : t('Nível {0}', this.li + 1)} · ${def.title}`, { fontFamily: FONT, fontSize: '30px', color: '#fff', fontStyle: 'bold' }).setOrigin(0.5).setDepth(30);
-    heading.setScale(Math.min(1, (W - 290) / heading.width));
+    heading.setScale(Math.min(1, (W - 316) / heading.width));
     this.lightG = this.add.graphics().setDepth(30);
     this.lightTxt = this.add.text(W / 2, ST + 135, '', { fontFamily: FONT, fontSize: '18px', color: '#ffffff', fontStyle: 'bold', stroke: '#05060b', strokeThickness: 4 }).setOrigin(0.5).setDepth(30);
 
@@ -1157,6 +1157,9 @@ export class GameScene extends Phaser.Scene {
   }
 
   private retry() { this.scene.restart({ world: this.wd.id, level: this.li, skipIntro: true, custom: this.custom }); }
+  goBack() { this.leave(); }
+  /** «voltar» do telemóvel a meio de um labirinto: pergunta antes, para um gesto sem querer não deitar o nível fora */
+  risky() { return !this.done && this.moves > 2; }
   private leave() { if (this.custom) this.scene.start('Workshop'); else this.scene.start('Levels', { world: this.wd.id }); }
 
   private stageLabel() { return save.stageShow ? t('Palco no fim: sim') : t('Palco no fim: não'); }

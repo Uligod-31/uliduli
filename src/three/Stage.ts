@@ -1,4 +1,5 @@
 ﻿import * as THREE from 'three';
+import { ProgramKeeper } from './programs';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
@@ -137,6 +138,7 @@ export class Stage {
     this.el = this.renderer.domElement;
     Object.assign(this.el.style, { position: 'fixed', left: '0', top: '0', zIndex: '0', display: 'none' });
     document.body.insertBefore(this.el, document.body.firstChild);
+    this.guardContext();
 
     const ext = this.renderer.extensions;
     const msaa = this.renderer.capabilities.isWebGL2 && (ext.has('EXT_color_buffer_float') || ext.has('EXT_color_buffer_half_float'));
@@ -256,13 +258,7 @@ export class Stage {
     this.rim.position.set(this.scenery.sunDir.x * 80, 22, this.scenery.sunDir.z * 80);
 
     // pré-filtrar o céu como mapa de ambiente (reflexos no chão e no orbe)
-    const pm = new THREE.PMREMGenerator(this.renderer);
-    const envScene = new THREE.Scene();
-    envScene.add(this.scenery.sky.clone());
-    this.envRT = pm.fromScene(envScene, 0.04);
-    this.scene.environment = this.envRT.texture;
-    this.scene.environmentIntensity = 0.9;
-    pm.dispose();
+    this.bakeSky();
 
     // atores
     this.trail.reset();
@@ -382,7 +378,27 @@ export class Stage {
   }
 
   private envRT?: THREE.WebGLRenderTarget;
+  private bakeSky() {
+    if (!this.scenery) return;
+    this.envRT?.dispose();
+    const pm = new THREE.PMREMGenerator(this.renderer), envScene = new THREE.Scene();
+    envScene.add(this.scenery.sky.clone());
+    this.envRT = pm.fromScene(envScene, 0.04);
+    this.scene.environment = this.envRT.texture;
+    this.scene.environmentIntensity = 0.9;
+    pm.dispose();
+  }
+  /** O telemóvel pode tirar a placa gráfica ao jogo enquanto está noutra app. Ao devolvê-la, o three volta a enviar formas e
+   *  texturas; o que foi pintado na própria placa (os reflexos do céu) refaz-se aqui. Se não a devolver, só recarregar resolve. */
+  private guardContext() {
+    let wait = 0;
+    const stuck = () => { if (document.hidden) { wait = window.setTimeout(stuck, 1000); return; } if (this.renderer.getContext().isContextLost()) location.reload(); };
+    this.el.addEventListener('webglcontextlost', () => { clearTimeout(wait); wait = window.setTimeout(stuck, 5000); });
+    this.el.addEventListener('webglcontextrestored', () => { clearTimeout(wait); this.keeper.forget(); this.shadeTick = 0; this.bakeSky(); this.sync(true); });
+  }
+  private keeper = new ProgramKeeper();
   private clear() {
+    this.keeper.hold(this.renderer, this.scene);
     this.lift = 0; this.camera.clearViewOffset();
     this.dropOrbit();
     this.dropConcert();
@@ -703,15 +719,31 @@ export class Stage {
 
   /** Qualidade adaptativa: desce um degrau se o telemóvel não aguenta; volta a subir se depois andar folgado (duas tentativas, para não oscilar). */
   private easy = 0; private climbs = 2;
+  /** ritmo no melhor degrau, antes de descer; e o teto de imagens do próprio telemóvel, se o houver */
+  private paceTop = 0; private cap = 0; private capTries = 2;
   private adapt(dt: number) {
     if (this.frames < 90) return;
     this.ema += (dt - this.ema) * 0.06;
-    this.slow = this.ema > 1 / 34 ? this.slow + 1 : 0;
+    // com a poupança de bateria alguns telemóveis só dão 30 imagens por segundo: descer a qualidade não traz nenhuma a mais,
+    // só estraga a imagem. Se no último degrau o ritmo é o mesmo que no primeiro, volta tudo ao máximo.
+    if (this.quality === 4 && this.paceTop && ++this.settled > 120) {
+      const same = this.capTries > 0 && this.ema < 1 / 27 && Math.abs(this.ema / this.paceTop - 1) < 0.07; this.settled = 0;
+      if (same) { this.capTries--; this.cap = this.ema; this.quality = 0; this.slow = 0; this.look(); }
+      this.paceTop = 0; if (same) return;
+    }
+    if (this.cap && this.ema < 1 / 45) this.cap = 0;
+    this.slow = this.ema > Math.max(1 / 34, this.cap * 1.12) ? this.slow + 1 : 0;
     this.easy = this.ema < 1 / 52 ? this.easy + 1 : 0;
     const down = this.slow >= 100 && this.quality < 4, up = this.easy >= 600 && this.quality > 0 && this.climbs > 0;
     if (!down && !up) return;
     if (up) this.climbs--;
-    this.slow = this.easy = 0; this.quality += down ? 1 : -1;
+    if (down && !this.quality) this.paceTop = this.ema;
+    this.slow = this.easy = this.settled = 0; this.quality += down ? 1 : -1;
+    this.look();
+  }
+  private settled = 0;
+  /** aplica o degrau de qualidade atual */
+  private look() {
     this.bloom.enabled = this.quality < 3; this.sun.castShadow = this.mode !== 'title' && this.quality < 3;
     this.weather.visible = this.mode !== 'title' && this.quality < 4 && !this.concert;
     this.applyDpr();

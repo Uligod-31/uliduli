@@ -116,6 +116,7 @@ export const UI_EN: Record<string, string> = {
   'BÓNUS': 'BONUS', 'FAIXA {0}': 'TRACK {0}', '{0} passos': '{0} steps', 'joga outra vez para pintar': 'play again to paint it',
 
   // ───────── discoteca ─────────
+  'Volta atrás outra vez para sair do jogo': 'Go back again to leave the game', 'Volta atrás outra vez para sair do nível': 'Go back again to leave the level',
   'Discoteca': 'Jukebox', 'Fechar a Discoteca': 'Close the Jukebox',
   'Cada mundo tem a sua banda e cada nível o seu tema. Também podes pôr músicas tuas num mundo: ficam só neste aparelho.': 'Every world has its own band and every level its own track. You can also add your own music to a world: it stays on this device only.',
   'O som do jogo está desligado. Liga-o no menu para ouvires.': 'Game sound is off. Turn it on in the menu to listen.', 'Menu inicial': 'Main menu',
@@ -167,7 +168,7 @@ export const UI_EN: Record<string, string> = {
   'Vagalume ✦': 'Firefly ✦',
   'Tens 3 vagalumes por nível. Cada um mostra o caminho à chama mais próxima (ou à saída) e ofusca os guardas a até 6 casas durante 8 passos.\nOs que sobrarem reacendem-te se a luz acabar.': 'You get 3 fireflies per level. Each shows the way to the nearest flame (or the exit) and dazzles guards within 6 tiles for 8 steps.\nSpare ones relight you if your light runs out.',
   'Sebes que mudam': 'Moving hedges',
-  'Em alguns mundos há paredes vivas (as cor-de-rosa) que mudam de sítio a cada poucos passos. As bolinhas no topo contam quantos faltam.\nQuando mudam, a personagem pára: planeia a rota.': 'Some worlds have living walls (the pink ones) that move every few steps. The dots at the top count down.\nWhen they move, your character stops: plan your route.',
+  'Em alguns mundos há paredes vivas, marcadas com setas de luz, que mudam de sítio a cada poucos passos. As bolinhas no topo contam quantos faltam.\nQuando mudam, a personagem pára: planeia a rota.': 'Some worlds have living walls, marked with arrows of light, that move every few steps. The dots at the top count down.\nWhen they move, your character stops: plan your route.',
   'No Glaciar não se anda: desliza-se até à parede ou à neve (também as chamas se apanham pelo caminho).\nA Brasa, com 3 cargas, faz o próximo passo ter só uma casa e deixa uma poça onde travas.': 'In the Glacier you do not walk: you slide to a wall or to snow (catching flames on the way).\nThe Ember, with 3 charges, makes your next step one tile and leaves a puddle to stop on.',
   'Lava': 'Lava',
   'No Abismo a lava nasce onde começaste e avança sempre, ao ritmo dos teus passos.\nO chão racha antes de arder. Os becos junto ao início são os primeiros a desaparecer: escolhe bem a ordem das chamas.': 'In the Abyss, lava rises where you started and advances with your steps.\nThe floor cracks before it burns. Dead ends near the start vanish first: pick the order of the flames with care.',

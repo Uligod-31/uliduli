@@ -267,7 +267,7 @@ export function buildIsland(m: Maze, pal: Pal, seed: number, planet = false, loo
       color: new THREE.Color(color).lerp(new THREE.Color(0xffffff), fk === 'flag' ? 0.32 : 0.86).multiply(new THREE.Color(...(FLOOR_TINT[fk] ?? [1, 1, 1]))), map: flag.map, normalMap: flag.normal, normalScale: new THREE.Vector2(1.1, 1.1),
       roughness: fk === 'ice' ? 0.12 : fk === 'obsidian' ? 0.55 : fk === 'wood' ? 0.8 : fk === 'metal' ? 0.5 : planet ? 0.92 : 0.62,
       metalness: fk === 'metal' ? 0.55 : 0.03, envMapIntensity: fk === 'ice' ? 1.8 : 0.7,
-      emissiveMap: flag.emissive, emissive: flag.emissive ? new THREE.Color(0xffffff) : new THREE.Color(0x000000), emissiveIntensity: flag.emissive ? (m.mech === 'lava' ? 0.22 : FLOOR_GLOW[fk] ?? 1.1) : 0,
+      emissiveMap: flag.emissive ?? null, emissive: flag.emissive ? new THREE.Color(0xffffff) : new THREE.Color(0x000000), emissiveIntensity: flag.emissive ? (m.mech === 'lava' ? 0.22 : FLOOR_GLOW[fk] ?? 1.1) : 0,
     }), contact, undefined, { ...MATTER[fk], cover: R2 ? undefined : FLOOR_COVER[planet ? 'planet' : fk], turn: TURN[fk] ?? 'eight' }), list.length);
     const mat = new THREE.Matrix4();
     list.forEach((i, k) => { mesh.setMatrixAt(k, mat.makeTranslation(px(i), -FLOOR_T / 2, pz(i))); (floorAt.get(i) ?? floorAt.set(i, []).get(i)!).push([mesh, k]); });
@@ -339,7 +339,7 @@ export function buildIsland(m: Maze, pal: Pal, seed: number, planet = false, loo
     color: new THREE.Color(pal.wall).lerp(new THREE.Color(0xffffff), wk === 'stone' ? 0.82 : 0.93).multiplyScalar(wk === 'astral' ? 2.6 : wk === 'mandala' ? 1.5 : wk === 'amp' ? 1.35 : 1), map: stone.map, normalMap: stone.normal, normalScale: new THREE.Vector2(1.3, 1.3),
     roughness: wk === 'ice' ? 0.22 : wk === 'brass' ? 0.5 : wk === 'obsidian' ? 0.4 : wk === 'shelves' ? 0.85 : 0.92,
     metalness: wk === 'brass' ? 0.6 : wk === 'ice' ? 0.1 : 0, vertexColors: true, envMapIntensity: wk === 'ice' ? 1.7 : 0.6,
-    emissiveMap: stone.emissive, emissive: stone.emissive ? new THREE.Color(0xffffff) : new THREE.Color(0x000000), emissiveIntensity: stone.emissive ? 1.6 : 0,
+    emissiveMap: stone.emissive ?? null, emissive: stone.emissive ? new THREE.Color(0xffffff) : new THREE.Color(0x000000), emissiveIntensity: stone.emissive ? 1.6 : 0,
   }), wk);
   const stripMat = new THREE.MeshBasicMaterial({ color: hdr(pal.accent, planet ? 0.8 : 1.05), toneMapped: false });
   built.forEach(({ solids, strips }, l) => {
@@ -387,7 +387,7 @@ export function buildIsland(m: Maze, pal: Pal, seed: number, planet = false, loo
   }), wk);
   let beat = 1.25;
   // três sinais no topo dizem «esta parede mexe»: flores nos mundos vivos, cravos lapidados nos outros
-  const alive = ['stone', 'bark', 'jungle'].includes(wk), signGeo = alive ? blossom() : new THREE.OctahedronGeometry(0.066).scale(1, 0.62, 1).toNonIndexed(); signGeo.computeVertexNormals();
+  const alive = ['stone', 'bark', 'jungle'].includes(wk), signGeo = alive ? blossom() : new THREE.OctahedronGeometry(0.066).scale(1, 0.62, 1); signGeo.computeVertexNormals();
   const blossomMat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: alive, side: alive ? THREE.DoubleSide : THREE.FrontSide, roughness: alive ? 0.7 : 0.18, metalness: alive ? 0 : 0.35, emissive: alive ? 0xffffff : new THREE.Color(pal.accent).lerp(new THREE.Color(0xffffff), 0.5), emissiveIntensity: 0.25 });
   // biblioteca: as paredes que a página troca são fúcsia; quando descem deixam uma marca azul no chão
   const page = m.mech === 'page';

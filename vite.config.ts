@@ -12,6 +12,15 @@ const release = () => ({
     files = Object.keys(bundle).filter((f) => f.startsWith('assets/') && !f.endsWith('.map'));
     this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ version: pkg.version }) });
   },
+  // o jogo começa a descarregar com a página, mesmo só arrancando depois de a chama estar pintada
+  transformIndexHtml: {
+    order: 'post' as const,
+    handler(_: string, ctx: { bundle?: Record<string, { type: string; facadeModuleId?: string | null; fileName: string }> }) {
+      const main = Object.values(ctx.bundle ?? {}).find((c) => c.type === 'chunk' && c.facadeModuleId?.endsWith('/src/main.ts'));
+      if (!main) throw new Error('não encontrei o ficheiro principal do jogo');
+      return [{ tag: 'link', attrs: { rel: 'modulepreload', crossorigin: true, href: './' + main.fileName }, injectTo: 'head' as const }];
+    },
+  },
   closeBundle() {
     const sw = readFileSync('dist/sw.js', 'utf-8');
     if (!sw.includes('__VERSAO__')) throw new Error('sw.js sem __VERSAO__');

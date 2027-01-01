@@ -129,3 +129,11 @@ window.__perto = async (name, list, o = {}) => {
   }
   await fetch('http://127.0.0.1:5199/' + name + '.jpg', { method: 'POST', body: sheet.toDataURL('image/jpeg', 0.92) }).catch(() => 0);
 };
+/** todas as páginas do tutorial, ou o cabeçalho do jogo nos 17 mundos, em folhas pequenas */
+window.__tutorial = async (name, from, to) => {
+  const gc = document.querySelector('#game canvas'), W = 260, H = Math.round(W * gc.height / gc.width), n = to - from, cols = Math.min(6, n), sh = document.createElement('canvas'); sh.width = W * cols; sh.height = H * Math.ceil(n / cols); const g = sh.getContext('2d');
+  const a = __game.scene.getScenes(true)[0]; if (a.scene.key !== 'Tutorial') { a.scene.start('Tutorial', {}); __run(10); await breathe(); }
+  const S = __game.scene.getScene('Tutorial');
+  for (let i = from; i < to; i++) { S.busy = false; S.show(i, 0); for (let k = 0; k < 40; k++) { __run(1); if (k % 8 === 0) await breathe(); } window.__t += 16; __game.loop.step(window.__t); const k = i - from; g.fillStyle = '#000'; g.fillRect((k % cols) * W, ((k / cols) | 0) * H, W, H); g.drawImage(gc, (k % cols) * W, ((k / cols) | 0) * H, W, H); }
+  await fetch('http://127.0.0.1:5199/' + name + '.jpg', { method: 'POST', body: sh.toDataURL('image/jpeg', 0.9) }).catch(() => 0);
+};

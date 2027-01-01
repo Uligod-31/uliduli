@@ -83,11 +83,12 @@ export class ConcertScene extends Phaser.Scene {
   private from!: { world: string; level: number; back: { key: string; data?: object } };
   constructor() { super('Concert'); }
   init(d: { world: string; level: number; back: { key: string; data?: object } }) { this.from = d; }
+  goBack() { this.scene.start(this.from.back.key, this.from.back.data); }
   create() {
-    const { world, level, back } = this.from;
+    const { world, level } = this.from;
     this.cameras.main.fadeIn(320, 5, 6, 11);
     openStage(this, getWorld(world), level);
-    button(this, W / 2, H - SB - 80, 360, 90, t('‹ Voltar'), () => this.scene.start(back.key, back.data), 'ghost', 32).setDepth(130);
+    button(this, W / 2, H - SB - 80, 360, 90, t('‹ Voltar'), () => this.goBack(), 'ghost', 32).setDepth(130);
     this.events.once('shutdown', () => stage.stop());
   }
 }
