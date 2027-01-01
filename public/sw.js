@@ -15,6 +15,8 @@ self.addEventListener('activate', (e) => {
       .then(() => self.clients.claim())
   );
 });
+// lê só da cache deste jogo, nunca das de outras apps do mesmo endereço
+const mine = (req, how) => caches.open(CACHE).then((c) => c.match(req, how));
 const keep = (req, res) => {
   if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
   return res;
@@ -25,12 +27,12 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(req.url);
   if (url.pathname.endsWith('/version.json')) return; // nunca se guarda: é o aviso de versão nova
   if (url.pathname.includes('/assets/')) {
-    e.respondWith(caches.match(req, { ignoreVary: true }).then((hit) => hit || fetch(req).then((res) => keep(req, res))));
+    e.respondWith(mine(req, { ignoreVary: true }).then((hit) => hit || fetch(req).then((res) => keep(req, res))));
     return;
   }
   e.respondWith(
     fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' })
       .then((res) => keep(req, res))
-      .catch(() => caches.match(req, { ignoreSearch: true, ignoreVary: true }))
+      .catch(() => mine(req, { ignoreSearch: true, ignoreVary: true }))
   );
 });
