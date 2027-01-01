@@ -1,16 +1,17 @@
 // Service worker. A página vem sempre da rede, confirmada com o servidor (sem a cache de 10 minutos do navegador);
 // os ficheiros com nome único (assets/) ficam guardados; sem rede, joga-se com o que estiver guardado.
-const CACHE = 'uliduli-2.20.0';
+const CACHE = 'uliduli-2.20.1';
 // a lista dos ficheiros do jogo é escrita aqui na publicação
-const FILES = './|manifest.webmanifest|manifest-en.webmanifest|icon.svg|icons/icon-192.png|assets/index-B1ZNFdH_.js|assets/main-dkXJKRte.js|assets/worker-VcuZ-pqN.js'.split('|');
+const FILES = './|manifest.webmanifest|manifest-en.webmanifest|icon.svg|icons/icon-192.png|assets/index-B87QA1PG.js|assets/main-4io5kRL_.js|assets/worker-VcuZ-pqN.js'.split('|');
 self.addEventListener('install', (e) => {
   self.skipWaiting();
   // um ficheiro que falhe não impede a instalação: guarda-se quando for pedido
   e.waitUntil(caches.open(CACHE).then((c) => Promise.all(FILES.map((f) => c.add(f).catch(() => {})))));
 });
+// só as versões antigas deste jogo: outras apps do mesmo endereço têm as suas caches
 self.addEventListener('activate', (e) => {
   e.waitUntil(
-    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+    caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith('uliduli-') && k !== CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
