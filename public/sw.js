@@ -8,9 +8,10 @@ self.addEventListener('install', (e) => {
   // um ficheiro que falhe não impede a instalação: guarda-se quando for pedido
   e.waitUntil(caches.open(CACHE).then((c) => Promise.all(FILES.map((f) => c.add(f).catch(() => {})))));
 });
+// só as versões antigas deste jogo: outras apps do mesmo endereço têm as suas caches
 self.addEventListener('activate', (e) => {
   e.waitUntil(
-    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+    caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith('uliduli-') && k !== CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
